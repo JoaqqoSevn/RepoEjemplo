@@ -1,0 +1,7 @@
+.contenedor{
+    display: flex;
+}
+
+p{
+    padding: 5px;
+}
