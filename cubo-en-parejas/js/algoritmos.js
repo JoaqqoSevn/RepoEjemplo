@@ -19,7 +19,7 @@
       ],
     }),
     caso({
-      id: 'ele', nombre: 'L', colocar: 'Gira arriba hasta que la L quede detrás a la izquierda.',
+      id: 'ele', nombre: 'Forma de L', colocar: 'Gira arriba hasta que la L quede detrás a la izquierda.',
       ver: 'Dos aristas amarillas vecinas forman una esquina.',
       idea: 'Es el mismo abrir y cerrar, pero el gatillo empieza por arriba.',
       trozos: [

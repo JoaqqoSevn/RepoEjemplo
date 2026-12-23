@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cubo en parejas</title>
-<meta name="claude:search" content="Aplicación para aprender a resolver el cubo de Rubik 3x3 con CFOP (Fridrich) después del método de principiantes, centrada en el F2L. Un cubo 3D rosa y negro gira paso a paso y cada movimiento lleva una frase corta con su lógica. Incluye lecciones, los 41 casos de F2L, 16 algoritmos de OLL y PLL en dos vistazos, un solucionador para cualquier mezcla o cubo pintado y un modo de práctica con pistas.">
+<meta name="claude:search" content="Aplicación para aprender a resolver el cubo de Rubik 3x3 con el método de principiantes y con Fridrich (CFOP) completo. Un cubo 3D sobre fondo negro con acentos coral gira paso a paso y cada movimiento lleva una frase corta con su lógica. Incluye lecciones, los 41 casos de F2L, los 57 OLL, los 21 PLL, un solucionador para cualquier mezcla o cubo pintado que compara los métodos, y práctica con pistas.">
 <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
     <header>
       <div>
         <h1>Cubo en parejas</h1>
-        <p>Del método de principiantes a F2L</p>
+        <p>Principiante y Fridrich completo</p>
       </div>
       <div class="plano">
         <div id="plano" aria-hidden="true"></div>
@@ -58,12 +58,17 @@
       <button type="button" role="tab" id="t-resuelve" aria-controls="p-resuelve" data-tab="resuelve">Resuelve</button>
       <button type="button" role="tab" id="t-practica" aria-controls="p-practica" data-tab="practica">Practica</button>
     </nav>
+    <div class="modo" id="metodo" role="group" aria-label="Método">
+      <button type="button" data-metodo="principiante">Principiante</button>
+      <button type="button" data-metodo="fridrich">Fridrich</button>
+    </div>
 
     <div id="p-aprende" role="tabpanel" aria-labelledby="t-aprende"><ol id="lecciones" class="lecciones"></ol></div>
 
     <div id="p-casos" role="tabpanel" aria-labelledby="t-casos" hidden>
       <div class="cabeza">
-        <h2>Los 57 casos</h2>
+        <div id="filtros" class="filtros" role="group" aria-label="Fase"></div>
+        <h2 id="tituloCasos"></h2>
         <p id="progreso"></p>
         <div class="barra"><i id="progresoBarra"></i></div>
         <div id="detalle" class="detalle"></div>
@@ -91,6 +96,7 @@
         <div class="fila"><button type="button" class="fuerte" id="resolverPintado">Resolver mi cubo</button><button type="button" id="vaciar">Vaciar</button></div>
         <p id="errorPintar" class="error" role="alert"></p>
       </div>
+      <div id="comparar" class="comparar" role="group" aria-label="Método de la solución"></div>
       <div id="fases"></div>
     </div>
 
@@ -114,6 +120,8 @@
 <script src="js/algoritmos.js"></script>
 <script src="js/solucion.js"></script>
 <script src="js/frases.js"></script>
+<script src="js/fridrich.js"></script>
+<script src="js/principiante.js"></script>
 <script src="js/guia.js"></script>
 <script src="js/lecciones.js"></script>
 <script src="js/dibujo.js"></script>

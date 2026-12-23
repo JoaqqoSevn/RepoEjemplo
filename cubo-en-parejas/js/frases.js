@@ -191,5 +191,82 @@
     });
   }
 
-  g.Frases = { pareja, cruz, FEM, cap };
+  /* ---------- última capa: se sigue a las cuatro parejas del F2L, que salen y vuelven ---------- */
+  const PAREJAS = [['F', 'R', 'delantera derecha'], ['B', 'R', 'trasera derecha'], ['B', 'L', 'trasera izquierda'], ['F', 'L', 'delantera izquierda']];
+  const VERBO = {
+    R: 'La derecha sube', "R'": 'La derecha baja', R2: 'La derecha da media vuelta', L: 'La izquierda baja', "L'": 'La izquierda sube', L2: 'La izquierda da media vuelta',
+    F: 'El frente gira como el reloj', "F'": 'El frente gira contra el reloj', F2: 'El frente da media vuelta', r: 'Suben dos capas de la derecha', "r'": 'Bajan dos capas de la derecha', r2: 'Dos capas de la derecha dan media vuelta',
+    f: 'Dos capas de delante giran como el reloj', "f'": 'Dos capas de delante giran contra el reloj',
+  };
+  const NOMBRE_TROZO = {
+    "R U R' U'": 'Gatillo', "L' U' L U": 'Gatillo', "R' F R F'": 'Martillo', "L F' L' F": 'Martillo', "R2 F R F'": 'Martillo', "U R U' R'": 'Gatillo al revés', "U' L' U L": 'Gatillo al revés',
+    "R' U' R U": 'Gatillo por detrás', "r U R' U'": 'Gatillo ancho', "F R' F' R": 'Martillo al revés', "R U R' U R U2 R'": 'Sune', "R' U' R U' R' U2 R": 'Sune por detrás',
+    M: 'Columna central', "M'": 'Columna central', M2: 'Columna central', U: 'Colocar', "U'": 'Colocar', U2: 'Colocar', x: 'Inclinar', "x'": 'Inclinar',
+  };
+
+  /** trozos: algoritmo ya partido. Supone el cubo con blanco abajo y verde delante, como los casos del catálogo. */
+  function ultimaCapa(inicio, trozos, tipo) {
+    const piezas = PAREJAS.map(([a, b, nombre]) => {
+      const de = (cols) => C.PIEZAS.find((p) => p.f.length === cols.length && cols.every((c) => p.f.some((i) => color(i) === c))).f;
+      return { a, b, nombre, f: [...de(['D', a, b]), ...de([a, b])] };
+    });
+    const mirar = (s) => piezas.map((p) => {
+      const k = seguir(s, 'D', [p.a, p.b]);
+      return { ...p, casa: p.f.every((i) => s[i] === i), arriba: k.eArr && k.rArr && k.unidas, pos: k.r.pos };
+    });
+    const entero = (s) => FACETAS.every((f) => f.pos[1] === 1 || s[f.i] === f.i);
+    const movs = trozos.flatMap((t, k) => C.parsear(t).map((mov) => ({ mov, k })));
+    const est = [inicio]; for (const m of movs) est.push(mover(est[est.length - 1], m.mov));
+    const v = est.map(mirar);
+    const nombreTrozo = (k) => {
+      if (NOMBRE_TROZO[trozos[k]]) return NOMBRE_TROZO[trozos[k]];
+      const i0 = movs.findIndex((m) => m.k === k), i1 = i0 + C.parsear(trozos[k]).length;
+      if (k === 0 || entero(est[i0])) return trozos.length === 1 ? 'Seguido' : 'Abrir';
+      return entero(est[i1]) ? 'Cerrar' : 'Seguir';
+    };
+    const cuartos = { '': 1, 2: 2, "'": 3 };
+    let base = 0;
+
+    return movs.map(({ mov, k }, i) => {
+      const a = v[i], d = v[i + 1], ultimo = i === movs.length - 1, hecho = entero(est[i + 1]);
+      const cierre = ultimo ? (tipo === 'oll' ? 'todo amarillo arriba' : 'cada pieza en su sitio') : 'F2L entero otra vez';
+      const vuelven = d.filter((p, j) => p.casa && !a[j].casa), salen = d.filter((p, j) => !p.casa && a[j].casa);
+      const suben = salen.filter((p) => p.arriba), esperan = d.filter((p, j) => p.arriba && a[j].arriba && !movida(p, a[j]));
+      const pareja = (l) => {
+        if (l.length === 1) return `la pareja ${l[0].nombre}`;
+        const lado = [['a', 'F', 'de delante'], ['a', 'B', 'de atrás'], ['b', 'R', 'de la derecha'], ['b', 'L', 'de la izquierda']].find(([k, c]) => l.every((p) => p[k] === c));
+        return l.length === 2 && lado ? `las dos parejas ${lado[2]}` : `${l.length === 4 ? 'las cuatro' : l.length === 3 ? 'tres' : 'dos'} parejas`;
+      };
+      const cara = mov[0];
+      let f;
+      if (cara === 'U') {
+        const van = d.filter((p, j) => p.arriba && a[j].arriba);
+        const llega = van.filter((p) => { const j = piezas.findIndex((q) => q.nombre === p.nombre); return v[i + 2] && v[i + 2][j].casa; });
+        if (llega.length) f = `La pareja ${llega[0].nombre} llega encima de su hueco.`;
+        else if (van.length > 1) f = 'Las dos parejas de arriba avanzan juntas.';
+        else if (van.length) f = `La pareja ${van[0].nombre} pasa ${{ delante: 'al frente', detrás: 'al fondo', 'a la derecha': 'al lado derecho', 'a la izquierda': 'al lado izquierdo' }[LADO_DE[van[0].pos.join()]]}.`;
+        else if (hecho) f = 'El F2L está entero: gira arriba y prepara lo siguiente.';
+        else f = `Gira arriba con ${salidas(d)} fuera.`;
+      } else if (cara === 'M') {
+        f = hecho ? `La columna central vuelve: ${cierre}.` : mov === 'M2' ? 'La columna central da media vuelta y cruza las aristas.' : `La columna central ${mov === 'M' ? 'baja' : 'sube'}: una arista de arriba pasa abajo.`;
+      } else if (cara === 'D') {
+        base = (base + cuartos[mov.slice(1)]) % 4;
+        f = hecho ? `La base vuelve: ${cierre}.` : base ? 'Mueve la base: trae otro hueco debajo.' : 'Devuelve la base a su sitio.';
+      } else if (cara === 'x') f = mov === 'x' ? 'Inclina el cubo hacia atrás: el frente queda arriba.' : 'Inclina el cubo hacia ti: lo de arriba queda al frente.';
+      else if (hecho) f = vuelven.length === 1 ? `Vuelve la pareja ${vuelven[0].nombre}: ${cierre}.` : `Cierra: ${cierre}.`;
+      else if (vuelven.length && suben.length) f = `Entra la pareja ${vuelven[0].nombre} y sube la ${suben[0].nombre}.`;
+      else if (vuelven.length) f = `${vuelven.length > 1 ? 'Vuelven' : 'Vuelve'} ${pareja(vuelven)}${esperan.length ? `; la ${esperan[0].nombre} espera arriba` : ''}.`;
+      else if (suben.length) f = `Sube la pareja ${suben[0].nombre}.`;
+      else if (salen.length) f = `${VERBO[mov]} y ${salen.length > 1 ? 'salen' : 'sale'} ${pareja(salen)}.`;
+      else if (esperan.length) f = `${VERBO[mov]}; la pareja ${esperan[0].nombre} espera arriba.`;
+      else f = `${VERBO[mov]} con ${salidas(d)} fuera.`;
+      // En los bloques largos ayuda saber por dónde vas.
+      const bloque = movs.filter((m) => m.k === k).length, voy = movs.slice(0, i + 1).filter((m) => m.k === k).length;
+      if (bloque > 7 && / fuera\.$/.test(f)) f += ` Giro ${voy} de ${bloque}.`;
+      return { mov, trozo: nombreTrozo(k), frase: f };
+    });
+    function salidas(d) { const n = d.filter((p) => !p.casa).length; return n === 0 ? 'parte de la cruz' : n === 1 ? 'una pareja' : `${['', '', 'dos', 'tres', 'las cuatro'][n]} parejas`; }
+  }
+
+  g.Frases = { pareja, cruz, ultimaCapa, seguir, FEM, cap };
 })(globalThis);

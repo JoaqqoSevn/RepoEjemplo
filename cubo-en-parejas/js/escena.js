@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   const C = g.Cubo;
-  const HEX = { U: 0xffd400, D: 0xfbfaf6, F: 0x00a550, B: 0x0a55d6, R: 0xff7300, L: 0xd3102c, X: 0x75616d };
+  const HEX = { U: 0xffd400, D: 0xfbfaf6, F: 0x00a550, B: 0x0a55d6, R: 0xff7300, L: 0xd3102c, X: 0x5c554f };
   const VISTAS = { frente: [0.62, 0.5], techo: [0.55, 0.82], cruz: [0.62, 0.42], detras: [0.62 + Math.PI, 0.5], abajo: [0.62, -0.55] };
 
   function crear(lienzo) {
@@ -32,7 +32,7 @@
     geoCuerpo.center();
     const geoPeg = new T.ExtrudeGeometry(rect(0.8, 0.15), { depth: 0.008, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 6 });
     const geoEspejo = new T.ShapeGeometry(rect(0.8, 0.15));
-    const matCuerpo = new T.MeshPhongMaterial({ color: new T.Color(0x1c141b).convertSRGBToLinear(), shininess: 45, specular: 0x333333 });
+    const matCuerpo = new T.MeshPhongMaterial({ color: new T.Color(0x0b0a0a).convertSRGBToLinear(), shininess: 45, specular: 0x333333 });
 
     const raiz = new T.Group(), pivote = new T.Group(); escena.add(raiz); raiz.add(pivote);
     const cubitos = new Map(), pegatinas = [], espejos = [], ejeZ = new T.Vector3(0, 0, 1);
@@ -50,22 +50,25 @@
     }
 
     // Marco del hueco: viaja con la cara que lo abre y no con la capa de arriba.
-    const marco = new T.Group(), matMarco = new T.MeshBasicMaterial({ color: new T.Color(0xff2d95).convertSRGBToLinear() });
-    (() => {
-      const [x0, x1, y0, y1, z0, z1] = [0.49, 1.53, -1.53, 0.51, 0.49, 1.53], g2 = 0.07;
+    const marco = new T.Group(), matMarco = new T.MeshBasicMaterial({ color: new T.Color(0xff6168).convertSRGBToLinear() });
+    const MARCOS = { pareja: [-1.53, 0.51, [[1, -1, 1], [1, 0, 1]]], esquina: [-1.53, -0.49, [[1, -1, 1]]], arista: [-0.51, 0.51, [[1, 0, 1]]] };
+    let tipoMarco = 'pareja';
+    for (const [tipo, [y0, y1]] of Object.entries(MARCOS)) {
+      const [x0, x1, z0, z1] = [0.49, 1.53, 0.49, 1.53], g2 = 0.07, caja = new T.Group();
+      caja.name = tipo; marco.add(caja);
       const barra = (a, b) => {
         const m = new T.Mesh(new T.BoxGeometry(...a.map((v, i) => Math.abs(b[i] - v) + g2)), matMarco);
-        m.position.set(...a.map((v, i) => (v + b[i]) / 2)); marco.add(m);
+        m.position.set(...a.map((v, i) => (v + b[i]) / 2)); caja.add(m);
       };
       for (const y of [y0, y1]) for (const z of [z0, z1]) barra([x0, y, z], [x1, y, z]);
       for (const x of [x0, x1]) for (const z of [z0, z1]) barra([x, y0, z], [x, y1, z]);
       for (const x of [x0, x1]) for (const y of [y0, y1]) barra([x, y, z0], [x, y, z1]);
-    })();
+    }
     marco.visible = false; raiz.add(marco);
     const VEC = { x: new T.Vector3(1, 0, 0), y: new T.Vector3(0, 1, 0), z: new T.Vector3(0, 0, 1) };
     const marcoViaja = (mov) => {
       if (mov[0] === 'U' || !marco.visible) return false;
-      const { eje, capas } = C.geometria(mov), extremos = [[1, -1, 1], [1, 0, 1]];
+      const { eje, capas } = C.geometria(mov), extremos = MARCOS[tipoMarco][2];
       return extremos.every((p) => capas.includes(Math.round(new T.Vector3(...p).applyQuaternion(marco.quaternion)[eje])));
     };
     const angulo = (cuartos) => (cuartos === 3 ? Math.PI / 2 : -cuartos * Math.PI / 2);
@@ -74,13 +77,13 @@
     // Sombra de contacto
     const lz = document.createElement('canvas'); lz.width = lz.height = 128;
     const cx = lz.getContext('2d'), gr = cx.createRadialGradient(64, 64, 8, 64, 64, 62);
-    gr.addColorStop(0, 'rgba(43,10,30,.55)'); gr.addColorStop(0.55, 'rgba(43,10,30,.28)'); gr.addColorStop(1, 'rgba(43,10,30,0)');
+    gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(0.55, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
     const sombra = new T.Mesh(new T.PlaneGeometry(4.5, 4.5), new T.MeshBasicMaterial({ map: new T.CanvasTexture(lz), transparent: true, depthWrite: false }));
     sombra.rotation.x = -Math.PI / 2; sombra.position.y = -1.62; escena.add(sombra);
 
     // Flecha del giro
-    const flecha = new T.Group(), matFlecha = new T.MeshBasicMaterial({ color: 0x2b0a1e }); flecha.visible = false; raiz.add(flecha);
+    const flecha = new T.Group(), matFlecha = new T.MeshBasicMaterial({ color: 0xf5efe6 }); flecha.visible = false; raiz.add(flecha);
     function ponerFlecha(mov) {
       while (flecha.children.length) { flecha.children[0].geometry.dispose(); flecha.remove(flecha.children[0]); }
       const { eje, capas, cuartos } = C.geometria(mov), entero = capas.length === 3;
@@ -164,7 +167,8 @@
       pedir();
     }
     /** Recorrido del marco desde el hueco de delante a la derecha, o null para esconderlo. */
-    function ponerMarco(hueco, movs) {
+    function ponerMarco(hueco, movs, tipo = 'pareja') {
+      tipoMarco = tipo; for (const c of marco.children) c.visible = c.name === tipo;
       marco.visible = hueco !== null; marco.quaternion.identity();
       if (hueco !== null) {
         for (let k = 0; k < hueco; k++) cocerMarco("y'");

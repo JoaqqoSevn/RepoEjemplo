@@ -1,7 +1,9 @@
-/* Une solucionador y frases: de un estado cualquiera a una lista de fases con giros explicados. */
+/* Une solucionadores y frases: de un estado cualquiera a una lista de fases con giros explicados.
+   Métodos: 'principiante', 'dos' (Fridrich con la última capa en dos vistazos) y 'completo'. */
 (function (g) {
   'use strict';
   const C = g.Cubo, S = g.Solucion, A = g.Algoritmos, F = g.Frases;
+  const giros = (fases) => fases.reduce((n, f) => n + f.pasos.filter((p) => !/^[xyz]/.test(p.mov)).length, 0);
   const AUF = [[], ['U'], ["U'"], ['U2']];
 
   /** Pasos de un algoritmo de última capa, con su frase por giro. */
@@ -22,7 +24,8 @@
     return mejor;
   }
 
-  function completa(inicio) {
+  function completa(inicio, metodo = 'dos') {
+    if (metodo === 'principiante') return g.Principiante.completa(inicio);
     const fases = [];
     let s = inicio;
     const anadir = (f) => { fases.push({ ...f, inicio: s }); s = C.aplicar(s, f.pasos.map((p) => p.mov)); };
@@ -41,21 +44,33 @@
       const previo = r.u.map((mov) => ({ mov, frase: r.a.colocar, trozo: 'Colocar' }));
       anadir({ id, caso: r.a.id, titulo: r.a.nombre, ver: l.ver, idea: l.idea, pasos: [...previo, ...l.pasos] });
     };
-    etapa('oll1', A.OLL_ARISTAS, S.cruzArriba, S.cruzArriba);
-    etapa('oll2', A.OLL_ESQUINAS, S.caraArriba, S.caraArriba);
-    etapa('pll1', A.PLL_ESQUINAS, S.esquinasHechas, S.esquinasHechas);
     const alinear = (t) => AUF.find((u) => C.estaResuelto(C.aplicar(t, u)));
-    if (!alinear(s)) etapa('pll2', A.PLL_ARISTAS, C.estaResuelto, (t) => Boolean(alinear(t)));
+    if (metodo === 'completo') {
+      const X = g.Fridrich;
+      const unVistazo = (id, casos, hecho) => {
+        if (hecho(s)) return;
+        const r = probar(s, casos, hecho), l = X.leccion(r.a);
+        const previo = r.u.map((mov) => ({ mov, frase: X.COLOCAR[id], trozo: 'Colocar' }));
+        anadir({ id, caso: r.a.id, titulo: r.a.nombre, ver: l.ver, idea: l.idea, pasos: [...previo, ...l.pasos] });
+      };
+      unVistazo('oll', X.OLL, S.caraArriba);
+      unVistazo('pll', X.PLL, (t) => Boolean(alinear(t)));
+    } else {
+      etapa('oll1', A.OLL_ARISTAS, S.cruzArriba, S.cruzArriba);
+      etapa('oll2', A.OLL_ESQUINAS, S.caraArriba, S.caraArriba);
+      etapa('pll1', A.PLL_ESQUINAS, S.esquinasHechas, S.esquinasHechas);
+      if (!alinear(s)) etapa('pll2', A.PLL_ARISTAS, C.estaResuelto, (t) => Boolean(alinear(t)));
+    }
     const u = alinear(s);
     if (u.length) {
       const paso = { mov: u[0], frase: 'Último giro: alinea la capa de arriba con los centros.', trozo: 'Alinear' };
       const ult = fases[fases.length - 1];
-      if (ult && ult.id === 'pll2') { ult.pasos.push(paso); s = C.mover(s, u[0]); } else {
-        anadir({ id: 'pll2', titulo: 'Alinear', ver: 'Todo está en orden, solo falta girar.', idea: 'La última capa está bien, pero desplazada respecto a los centros.', pasos: [paso] });
+      if (ult && ult.id.startsWith('pll') && ult.id !== 'pll1') { ult.pasos.push(paso); s = C.mover(s, u[0]); } else {
+        anadir({ id: metodo === 'completo' ? 'pll' : 'pll2', titulo: 'Alinear', ver: 'Todo está en orden, solo falta girar.', idea: 'La última capa está bien, pero desplazada respecto a los centros.', pasos: [paso] });
       }
     }
     return { fases };
   }
 
-  g.Guia = { completa, ultimaCapa };
+  g.Guia = { completa, ultimaCapa, giros };
 })(globalThis);
