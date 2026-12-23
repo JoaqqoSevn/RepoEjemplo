@@ -4,61 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cubo en parejas</title>
-<meta name="claude:search" content="Aplicación para aprender a resolver el cubo de Rubik 3x3 con el método de principiantes y con Fridrich (CFOP) completo. Un cubo 3D sobre fondo negro con acentos coral gira paso a paso y cada movimiento lleva una frase corta con su lógica. Incluye lecciones, los 41 casos de F2L, los 57 OLL, los 21 PLL, un solucionador para cualquier mezcla o cubo pintado que compara los métodos, y práctica con pistas.">
+<meta name="claude:search" content="Aplicación para aprender a resolver el cubo de Rubik 3x3 con el método de principiantes y con Fridrich (CFOP) completo. Un cubo 3D pastel sin pegatinas, sobre fondo negro con acentos coral y botones de vidrio, gira paso a paso y cada movimiento lleva una frase corta con su lógica. Incluye lecciones, los 41 casos de F2L, los 57 OLL, los 21 PLL, un solucionador para cualquier mezcla o cubo pintado que compara los métodos, y práctica con pistas.">
 <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
 <main class="app">
   <section class="campo" aria-label="Cubo y explicación">
+    <div class="lienzo"><canvas id="cubo" aria-label="Cubo en 3D. Arrastra para girarlo."></canvas><svg id="hilos" aria-hidden="true"></svg><div id="etiquetas" aria-hidden="true"></div></div>
     <header>
       <div>
         <h1>Cubo en parejas</h1>
         <p>Principiante y Fridrich completo</p>
       </div>
       <div class="plano">
-        <div id="plano" aria-hidden="true"></div>
         <p id="planoTexto">Cruz entera
 4 parejas</p>
+        <div id="plano" aria-hidden="true"></div>
       </div>
     </header>
-    <div class="vitrina">
-      <div class="lienzo"><canvas id="cubo" aria-label="Cubo en 3D. Arrastra para girarlo."></canvas><div id="plan2d" hidden></div></div>
-      <div class="ajustes">
-        <button type="button" id="vista">Ver por detrás</button>
-        <label><input type="checkbox" id="todos"> Todos los colores</label>
-        <label><input type="checkbox" id="espejo"> Caras ocultas</label>
-      </div>
+    <div class="region" id="region"><div id="plan2d" hidden></div></div>
+    <div class="ajustes">
+      <button type="button" id="vista" class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20.5 9M20.5 4v5h-5M20 12a8 8 0 0 1-14 5.3L3.5 15M3.5 20v-5h5"/></svg><span>Ver por detrás</span></button>
+      <details>
+        <summary class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg><span>Ajustes</span></summary>
+        <div class="hoja">
+          <label><input type="checkbox" id="todos">Todos los colores</label>
+          <label><input type="checkbox" id="espejo">Ver las caras ocultas</label>
+          <label for="ritmo">Ritmo</label>
+          <select id="ritmo"><option value="lento">Lento, para seguirlo con tu cubo</option><option value="normal" selected>Normal</option><option value="rapido">Rápido</option></select>
+        </div>
+      </details>
     </div>
-    <div class="voz">
-      <span id="ficha" class="ficha" aria-hidden="true"></span>
-      <div aria-live="polite">
-        <p id="titulo"></p>
-        <p id="frase">Preparando el cubo.</p>
-        <p id="lectura"></p>
+    <div class="muelle">
+      <div class="voz">
+        <span id="ficha" class="ficha" aria-hidden="true"></span>
+        <div aria-live="polite">
+          <p id="titulo"></p>
+          <p id="frase">Preparando el cubo.</p>
+          <p id="lectura"></p>
+          <p id="para"></p>
+        </div>
       </div>
-    </div>
-    <div class="guia">
-      <div id="cinta" class="cinta" role="group" aria-label="Giros de este paso"></div>
-      <div class="mandos">
-        <button type="button" id="inicio" aria-label="Volver al principio"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
-        <button type="button" id="atras" aria-label="Giro anterior"><svg viewBox="0 0 24 24"><path d="m15 5-9 7 9 7z"/></svg></button>
-        <button type="button" id="tocar" class="fuerte"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="tocarIcono" d="M7 4v16l13-8z"/></svg><span id="tocarTexto">Reproducir</span></button>
-        <button type="button" id="adelante" class="fuerte"><span>Siguiente</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 9 7-9 7z"/></svg></button>
-        <label class="ritmo">Ritmo
-          <select id="ritmo"><option value="lento">Lento</option><option value="normal" selected>Normal</option><option value="rapido">Rápido</option></select>
-        </label>
+      <div class="guia">
+        <div id="cinta" class="cinta" role="group" aria-label="Giros de este paso"></div>
+        <div class="mandos">
+          <button type="button" id="inicio" class="redondo" aria-label="Volver al principio"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+          <button type="button" id="atras" class="redondo" aria-label="Giro anterior"><svg viewBox="0 0 24 24"><path d="m15 5-9 7 9 7z"/></svg></button>
+          <button type="button" id="tocar" class="redondo" aria-label="Reproducir"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="tocarIcono" d="M7 4v16l13-8z"/></svg></button>
+          <button type="button" id="adelante" class="fuerte"><span>Siguiente</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 9 7-9 7z"/></svg></button>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="panel">
-    <nav role="tablist" aria-label="Secciones">
-      <button type="button" role="tab" id="t-aprende" aria-controls="p-aprende" data-tab="aprende">Aprende</button>
-      <button type="button" role="tab" id="t-casos" aria-controls="p-casos" data-tab="casos">Casos</button>
-      <button type="button" role="tab" id="t-resuelve" aria-controls="p-resuelve" data-tab="resuelve">Resuelve</button>
-      <button type="button" role="tab" id="t-practica" aria-controls="p-practica" data-tab="practica">Practica</button>
+    <nav class="seg" role="tablist" aria-label="Secciones">
+      <button type="button" role="tab" id="t-aprende" aria-controls="p-aprende" data-tab="aprende"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zm0 0v13"/></svg>Aprende</button>
+      <button type="button" role="tab" id="t-casos" aria-controls="p-casos" data-tab="casos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z"/></svg>Casos</button>
+      <button type="button" role="tab" id="t-resuelve" aria-controls="p-resuelve" data-tab="resuelve"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Resuelve</button>
+      <button type="button" role="tab" id="t-practica" aria-controls="p-practica" data-tab="practica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v1.5m0-.5a1.5 1.5 0 0 1 3 0V15a5.5 5.5 0 0 1-5.5 5.5c-2.5 0-4-1-5.200-3L5 13.800a1.5 1.5 0 0 1 2.5-1.600L9 14"/></svg>Practica</button>
     </nav>
-    <div class="modo" id="metodo" role="group" aria-label="Método">
+    <div class="seg" id="metodo" role="group" aria-label="Método">
       <button type="button" data-metodo="principiante">Principiante</button>
       <button type="button" data-metodo="fridrich">Fridrich</button>
     </div>
@@ -78,7 +84,7 @@
 
     <div id="p-resuelve" role="tabpanel" aria-labelledby="t-resuelve" hidden>
       <h2>Sigue la solución con tu cubo</h2>
-      <div class="modo" role="group" aria-label="Cómo empezar">
+      <div class="seg" id="modo" role="group" aria-label="Cómo empezar">
         <button type="button" id="modoMezcla" aria-pressed="true">Con una mezcla</button>
         <button type="button" id="modoPintar" aria-pressed="false">Pintando mi cubo</button>
       </div>
@@ -102,7 +108,7 @@
 
     <div id="p-practica" role="tabpanel" aria-labelledby="t-practica" hidden>
       <h2 id="tituloPractica">Tu turno</h2>
-      <p id="retoTexto">Resuélvelo tú con los botones o con el teclado: R, U, F… y la tecla Mayús para el giro contrario.</p>
+      <p id="retoTexto">Arrastra las piezas del cubo para girarlas, o usa los botones. Con teclado: R, U, F… y la tecla Mayús para el giro contrario.</p>
       <div class="fila" id="eleccion">
         <label for="familia">Practicar</label>
         <select id="familia"></select>
@@ -116,6 +122,7 @@
   </section>
 </main>
 <script src="vendor/three.min.js"></script>
+<script src="js/colores.js"></script>
 <script src="js/cubo.js"></script>
 <script src="js/algoritmos.js"></script>
 <script src="js/solucion.js"></script>
@@ -123,9 +130,11 @@
 <script src="js/fridrich.js"></script>
 <script src="js/principiante.js"></script>
 <script src="js/guia.js"></script>
+<script src="js/foco.js"></script>
 <script src="js/lecciones.js"></script>
 <script src="js/dibujo.js"></script>
 <script src="js/escena.js"></script>
+<script src="js/vidrio.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

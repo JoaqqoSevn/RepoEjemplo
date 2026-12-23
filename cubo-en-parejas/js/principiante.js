@@ -234,7 +234,9 @@
   /** Solución completa por fases, con el mismo formato que la guía de Fridrich. */
   function completa(s) {
     const fases = [];
-    const anadir = (f) => { fases.push({ ...f, inicio: f.inicio || s }); s = tras(fases[fases.length - 1].inicio, f.pasos); };
+    // Cada tramo seguido con el mismo nombre forma un grupo.
+    const agrupar = (pasos) => { let grupo = 0; return pasos.map((p, i) => { if (i && pasos[i - 1].trozo !== p.trozo) grupo++; return { ...p, grupo }; }); };
+    const anadir = (f) => { fases.push({ ...f, pasos: agrupar(f.pasos), inicio: f.inicio || s }); s = tras(fases[fases.length - 1].inicio, f.pasos); };
     if (!S.cruzHecha(s)) {
       const m = margarita(s);
       if (m.length) anadir({ id: 'margarita', titulo: 'La margarita', ver: 'Busca las cuatro aristas con blanco.', idea: 'Rodea el centro amarillo con cuatro pétalos blancos. Aún no importa el otro color.', pasos: m });

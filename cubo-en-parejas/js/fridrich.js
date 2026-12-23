@@ -177,7 +177,7 @@
     if (cache.has(c.id)) return cache.get(c.id);
     const ver = c.tipo === 'oll' ? verOLL(c.inicio) : verPLL(c.inicio), movs = C.parsear(c.alg);
     let pasos;
-    if (c.base) pasos = c.base.trozos.flatMap((t) => C.parsear(t.alg).map((mov, i) => ({ mov, frase: t.frases[i], trozo: t.nombre })));
+    if (c.base) pasos = c.base.trozos.flatMap((t, grupo) => C.parsear(t.alg).map((mov, i) => ({ mov, frase: t.frases[i], trozo: t.nombre, grupo })));
     else {
       pasos = Fr.ultimaCapa(c.inicio, c.t.split(' | '), c.tipo);
       if (A_MANO[c.letra]) pasos = pasos.map((p, i) => ({ ...p, frase: A_MANO[c.letra][i] }));

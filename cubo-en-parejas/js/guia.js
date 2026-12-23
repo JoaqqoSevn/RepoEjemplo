@@ -10,7 +10,7 @@
   function ultimaCapa(a) {
     return {
       ver: a.ver, idea: a.idea, movs: C.parsear(a.alg), inicio: C.aplicar(C.resuelto(), C.invertir(a.alg)),
-      pasos: a.trozos.flatMap((t) => C.parsear(t.alg).map((mov, i) => ({ mov, frase: t.frases[i], trozo: t.nombre }))),
+      pasos: a.trozos.flatMap((t, grupo) => C.parsear(t.alg).map((mov, i) => ({ mov, frase: t.frases[i], trozo: t.nombre, grupo }))),
     };
   }
 
@@ -41,7 +41,7 @@
     const etapa = (id, casos, hecho, cumple) => {
       if (hecho(s)) return;
       const r = probar(s, casos, cumple), l = ultimaCapa(r.a);
-      const previo = r.u.map((mov) => ({ mov, frase: r.a.colocar, trozo: 'Colocar' }));
+      const previo = r.u.map((mov) => ({ mov, frase: r.a.colocar, trozo: 'Colocar', grupo: 'antes' }));
       anadir({ id, caso: r.a.id, titulo: r.a.nombre, ver: l.ver, idea: l.idea, pasos: [...previo, ...l.pasos] });
     };
     const alinear = (t) => AUF.find((u) => C.estaResuelto(C.aplicar(t, u)));
@@ -50,7 +50,7 @@
       const unVistazo = (id, casos, hecho) => {
         if (hecho(s)) return;
         const r = probar(s, casos, hecho), l = X.leccion(r.a);
-        const previo = r.u.map((mov) => ({ mov, frase: X.COLOCAR[id], trozo: 'Colocar' }));
+        const previo = r.u.map((mov) => ({ mov, frase: X.COLOCAR[id], trozo: 'Colocar', grupo: 'antes' }));
         anadir({ id, caso: r.a.id, titulo: r.a.nombre, ver: l.ver, idea: l.idea, pasos: [...previo, ...l.pasos] });
       };
       unVistazo('oll', X.OLL, S.caraArriba);
@@ -63,7 +63,7 @@
     }
     const u = alinear(s);
     if (u.length) {
-      const paso = { mov: u[0], frase: 'Último giro: alinea la capa de arriba con los centros.', trozo: 'Alinear' };
+      const paso = { mov: u[0], frase: 'Último giro: alinea la capa de arriba con los centros.', trozo: 'Alinear', grupo: 'fin' };
       const ult = fases[fases.length - 1];
       if (ult && ult.id.startsWith('pll') && ult.id !== 'pll1') { ult.pasos.push(paso); s = C.mover(s, u[0]); } else {
         anadir({ id: metodo === 'completo' ? 'pll' : 'pll2', titulo: 'Alinear', ver: 'Todo está en orden, solo falta girar.', idea: 'La última capa está bien, pero desplazada respecto a los centros.', pasos: [paso] });

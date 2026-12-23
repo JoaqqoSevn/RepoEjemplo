@@ -13,6 +13,8 @@ No hay que instalar nada: abre `index.html` en el navegador. Funciona sin conexi
 - **Resuelve**: resuelve cualquier mezcla, o tu propio cubo si pintas sus colores, y compara los giros de cada método.
 - **Practica**: casos al azar para hacerlos tú, con pistas.
 
+En Practica también puedes girar las capas arrastrando las piezas con el ratón o el dedo.
+
 Teclado: `←` y `→` cambian de giro y `espacio` reproduce. En Practica, `R U F L D B M Y` giran, con `Mayús` al contrario, y `Retroceso` deshace.
 
 ## Código
@@ -26,7 +28,10 @@ Teclado: `←` y `→` cambian de giro y `espacio` reproduce. En Practica, `R U 
 | `js/fridrich.js` | Los 57 OLL y los 21 PLL, por grupos y con la idea de cada uno |
 | `js/frases.js` | Genera las explicaciones comparando el cubo antes y después de cada giro |
 | `js/guia.js` | Une todo en una solución por fases |
-| `js/escena.js`, `js/dibujo.js` | Cubo 3D (three.js) y miniaturas SVG |
+| `js/foco.js` | Qué pieza señalar en cada giro y para qué sirve cada grupo de giros |
+| `js/colores.js` | Los seis colores pastel del cubo |
+| `js/escena.js`, `js/dibujo.js` | Cubo 3D (three.js), animaciones y arrastre, y miniaturas SVG |
+| `js/vidrio.js` | Brillo y refracción de los controles de vidrio |
 | `js/lecciones.js`, `js/app.js` | Contenido de las lecciones e interfaz |
 
 ## Pruebas
@@ -41,6 +46,6 @@ Comprueban, entre otras cosas, que toda mezcla se resuelve y que cada frase es c
 
 La numeración de OLL y PLL se comprueba contra la clasificación de [SpeedCubeDB](https://speedcubedb.com/a/3x3/OLL), guardada en `tests/referencia.json`.
 
-Los colores son los de NIA en su versión oscura; están como variables al principio de `css/estilos.css`.
+Los colores de la interfaz son los de NIA en su versión oscura; están como variables al principio de `css/estilos.css`. Los del cubo están en `js/colores.js`, y una prueba comprueba que ninguno se confunda con otro.
 
 Incluye three.js r128 (MIT) y la tipografía Rubik (OFL), con sus licencias en `vendor/` y `fonts/`.

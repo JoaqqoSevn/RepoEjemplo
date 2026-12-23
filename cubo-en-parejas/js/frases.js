@@ -62,12 +62,12 @@
       if (x.tipo === 'cubo') {
         const col = [centro(est[i + 1], 'F'), centro(est[i + 1], 'R')];
         const suyo = colores.every((c) => col.includes(c));
-        return { mov: x.mov, trozo: 'Colocar', frase: suyo ? 'Gira todo el cubo: su hueco queda delante a la derecha.' : 'Gira todo el cubo: la pieza que buscas está atascada en este hueco.' };
+        return { mov: x.mov, trozo: 'Colocar', grupo: x.op, frase: suyo ? 'Gira todo el cubo: su hueco queda delante a la derecha.' : 'Gira todo el cubo: la pieza que buscas está atascada en este hueco.' };
       }
-      if (x.tipo === 'arriba') return { mov: x.mov, trozo: 'Colocar', frase: suelto(i) };
+      if (x.tipo === 'arriba') return { mov: x.mov, trozo: 'Colocar', grupo: x.op, frase: suelto(i) };
       const ini = i - x.j, fin = x.op === ultimoOp, [trozo, plan] = proposito(ini, j);
       const fr = [abrir, enMedio, cerrar][x.j](a, d, h[ini], h[j + 1], fin, h[i + 2]);
-      return { mov: x.mov, trozo, plan, frase: fr };
+      return { mov: x.mov, trozo, grupo: x.op, plan, frase: fr };
     });
 
     // Giro suelto de la capa de arriba: se explica por lo que prepara.
@@ -187,7 +187,7 @@
       }
       else f = `Sube la ${nom(movidas[0])} para poder girarla.`;
       s = t;
-      return { mov, frase: f, trozo: 'Cruz' };
+      return { mov, frase: f, trozo: 'Cruz', grupo: 0 };
     });
   }
 
@@ -203,6 +203,13 @@
     "R' U' R U": 'Gatillo por detrás', "r U R' U'": 'Gatillo ancho', "F R' F' R": 'Martillo al revés', "R U R' U R U2 R'": 'Sune', "R' U' R U' R' U2 R": 'Sune por detrás',
     M: 'Columna central', "M'": 'Columna central', M2: 'Columna central', U: 'Colocar', "U'": 'Colocar', U2: 'Colocar', x: 'Inclinar', "x'": 'Inclinar',
   };
+
+  /** Nombra una o varias parejas por el sitio que ocupan. caras: letras de sus dos lados. */
+  function nombrarParejas(l) {
+    if (l.length === 1) return `la pareja ${l[0].nombre}`;
+    const lado = [['F', 'de delante'], ['B', 'de atrás'], ['R', 'de la derecha'], ['L', 'de la izquierda']].find(([c]) => l.every((p) => p.caras.includes(c)));
+    return l.length === 2 && lado ? `las dos parejas ${lado[1]}` : `${l.length === 4 ? 'las cuatro' : l.length === 3 ? 'tres' : 'dos'} parejas`;
+  }
 
   /** trozos: algoritmo ya partido. Supone el cubo con blanco abajo y verde delante, como los casos del catálogo. */
   function ultimaCapa(inicio, trozos, tipo) {
@@ -232,11 +239,7 @@
       const cierre = ultimo ? (tipo === 'oll' ? 'todo amarillo arriba' : 'cada pieza en su sitio') : 'F2L entero otra vez';
       const vuelven = d.filter((p, j) => p.casa && !a[j].casa), salen = d.filter((p, j) => !p.casa && a[j].casa);
       const suben = salen.filter((p) => p.arriba), esperan = d.filter((p, j) => p.arriba && a[j].arriba && !movida(p, a[j]));
-      const pareja = (l) => {
-        if (l.length === 1) return `la pareja ${l[0].nombre}`;
-        const lado = [['a', 'F', 'de delante'], ['a', 'B', 'de atrás'], ['b', 'R', 'de la derecha'], ['b', 'L', 'de la izquierda']].find(([k, c]) => l.every((p) => p[k] === c));
-        return l.length === 2 && lado ? `las dos parejas ${lado[2]}` : `${l.length === 4 ? 'las cuatro' : l.length === 3 ? 'tres' : 'dos'} parejas`;
-      };
+      const pareja = (l) => nombrarParejas(l.map((p) => ({ nombre: p.nombre, caras: [p.a, p.b] })));
       const cara = mov[0];
       let f;
       if (cara === 'U') {
@@ -263,10 +266,10 @@
       // En los bloques largos ayuda saber por dónde vas.
       const bloque = movs.filter((m) => m.k === k).length, voy = movs.slice(0, i + 1).filter((m) => m.k === k).length;
       if (bloque > 7 && / fuera\.$/.test(f)) f += ` Giro ${voy} de ${bloque}.`;
-      return { mov, trozo: nombreTrozo(k), frase: f };
+      return { mov, trozo: nombreTrozo(k), grupo: k, frase: f };
     });
     function salidas(d) { const n = d.filter((p) => !p.casa).length; return n === 0 ? 'parte de la cruz' : n === 1 ? 'una pareja' : `${['', '', 'dos', 'tres', 'las cuatro'][n]} parejas`; }
   }
 
-  g.Frases = { pareja, cruz, ultimaCapa, seguir, FEM, cap };
+  g.Frases = { pareja, cruz, ultimaCapa, nombrarParejas, seguir, FEM, cap };
 })(globalThis);

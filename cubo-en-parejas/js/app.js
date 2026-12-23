@@ -16,6 +16,8 @@
     M: 'La columna central baja', "M'": 'La columna central sube', M2: 'La columna central, media vuelta',
     r: 'Las dos columnas de la derecha suben', "r'": 'Las dos columnas de la derecha bajan',
     r2: 'Las dos columnas de la derecha, media vuelta',
+    E: 'La capa de en medio, hacia la derecha', "E'": 'La capa de en medio, hacia la izquierda', E2: 'La capa de en medio, media vuelta',
+    S: 'La capa entre delante y detrás, como el reloj', "S'": 'La capa entre delante y detrás, contra el reloj', S2: 'La capa entre delante y detrás, media vuelta',
     f: 'Las dos capas de delante, como el reloj', "f'": 'Las dos capas de delante, contra el reloj', f2: 'Las dos capas de delante, media vuelta',
     x: 'Todo el cubo, hacia atrás', "x'": 'Todo el cubo, hacia ti',
     y: 'Todo el cubo, hacia la izquierda', "y'": 'Todo el cubo, hacia la derecha', y2: 'Todo el cubo, media vuelta',
@@ -86,21 +88,16 @@
 
   /* ---------- escena (con reserva en 2D si no hay WebGL) ---------- */
   let escena;
-  try { escena = Escena.crear($('cubo')); } catch (e) {
-    $('cubo').hidden = true; $('plan2d').hidden = false; $('vista').hidden = true; $('espejo').parentElement.hidden = true;
-    escena = { animar: (m, fin) => fin(), acabar() {}, pintar: (c) => html($('plan2d'), [Dibujo.esquina(c)]), ponerMarco() {}, espejo() {}, vista() {}, tema() {} };
+  try { escena = Escena.crear($('cubo'), { hilos: $('hilos'), etiquetas: $('etiquetas'), region: $('region'), evitar: [document.querySelector('.ajustes'), document.querySelector('.plano')] }); } catch (e) {
+    $('cubo').hidden = true;  $('plan2d').hidden = false; $('vista').hidden = true; $('espejo').parentElement.hidden = true; 
+    escena = { animar: (m, fin) => fin(), acabar() {}, pintar: (c) => html($('plan2d'), [Dibujo.esquina(c)]), ponerMarco() {}, espejo() {}, vista() {}, etiquetar() {}, alTocar() {}, celebrar() {} };
   }
-  const tema = () => escena.tema(getComputedStyle(document.body).color.match(/\d+/g).slice(0, 3).reduce((n, v) => n * 256 + Number(v), 0));
-  tema();
-  const moTema = new MutationObserver(tema); moTema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tema);
-
   /* ---------- plano de la base: qué está en su sitio ahora mismo ---------- */
   function plano(estado) {
     const T = Dibujo.TINTA, col = (c) => T[C.centro(estado, c)], par = S.parejasHechas(estado);
     const cruz = S.LADOS.map((l) => C.colorEn(estado, S.abajo(l), 'D') === C.centro(estado, 'D') && C.colorEn(estado, S.abajo(l), l) === C.centro(estado, l));
     const xy = { F: [1, 2], R: [2, 1], B: [1, 0], L: [0, 1] }, q = (x, y) => [x * 32 + 3, y * 32 + 3];
-    const t = [`<rect x="0" y="0" width="100" height="100" rx="12" fill="#0b0a0a"/><rect x="35" y="35" width="30" height="30" rx="6" fill="${col('D')}"/>`];
+    const t = [`<rect x="0" y="0" width="100" height="100" rx="12" fill="#1d1a1f"/><rect x="35" y="35" width="30" height="30" rx="6" fill="${col('D')}"/>`];
     S.LADOS.forEach((l, i) => { const [x, y] = q(...xy[l]); t.push(cruz[i] ? `<rect x="${x}" y="${y}" width="30" height="30" rx="6" fill="${col('D')}"/><circle cx="${x + 15}" cy="${y + 15}" r="8" fill="${col(l)}"/>` : `<rect x="${x + 2}" y="${y + 2}" width="26" height="26" rx="5" fill="none" stroke="${T.X}" stroke-width="3" stroke-dasharray="5 4"/>`); });
     const esq = esquinasPuestas(estado), sueltas = metodo === 'principiante';
     S.HUECOS.forEach(({ caras: [a, b] }, i) => {
@@ -123,10 +120,11 @@
 
   function cargar(fases, pos = 0) {
     parar(); escena.acabar(); enRed(false);
-    guia.fases = fases.map((f) => ({ ...f, fuera: apagadas(f) }));
+    guia.fases = fases.map((f) => ({ ...f, fuera: apagadas(f), para: Foco.paraQue(f) }));
     guia.items = guia.fases.flatMap((f, nf) => {
       let s = f.inicio;
-      return [{ tipo: 'intro', nf, k: 0, estado: s }, ...f.pasos.map((p, i) => { s = C.mover(s, p.mov); return { ...p, tipo: 'giro', nf, k: i + 1, estado: s }; })];
+      const fase = guia.fases[nf]; fase.estados = [s];
+      return [{ tipo: 'intro', nf, k: 0, estado: s }, ...f.pasos.map((p, i) => { s = C.mover(s, p.mov); fase.estados.push(s); return { ...p, tipo: 'giro', nf, k: i + 1, estado: s }; })];
     });
     guia.pos = Math.min(pos, guia.items.length - 1);
     encuadrar(); mostrar(); pintar();
@@ -134,7 +132,7 @@
   const vistaDe = (id) => (MARCO[id] ? 'frente' : id === 'cruz' || id === 'bajar' ? 'cruz' : 'techo');
   function encuadrar() {
     const f = guia.fases[actual().nf];
-    escena.vista(vistaDe(f.id)); girado = 0; $('vista').textContent = VISTA[0][1];
+    escena.vista(vistaDe(f.id)); girado = 0; $('vista').lastElementChild.textContent = VISTA[0][1];
     verEspejo(f.id === 'cruz' || f.id === 'bajar' || f.id === 'margarita');
   }
   // Las aristas blancas pueden estar en cualquier cara: ahí las ocultas se enseñan siempre.
@@ -142,8 +140,13 @@
     $('espejo').disabled = $('espejo').indeterminate = siempre;
     escena.espejo(siempre || $('espejo').checked);
   }
-  function pintar() {
-    const it = actual(), f = guia.fases[it.nf];
+  /** Etiquetas del paso k colocadas sobre el cubo tal como está tras j giros (al animar aún no se ha hecho el giro k). */
+  function etiquetar(f, k, j = k) {
+    escena.etiquetar(Foco.de(f, k, f.estados).map((x) => ({ texto: x.texto, pos: C.FACETAS[f.estados[j].indexOf(x.id)].pos })));
+  }
+  function pintar(it = actual()) {
+    const f = guia.fases[it.nf];
+    etiquetar(f, it.k);
     escena.pintar(colorear(it.estado, fuera(f)));
     escena.ponerMarco(huecoDe(f), f.pasos.slice(0, it.k).map((p) => p.mov), MARCO[f.id]);
     plano(it.estado);
@@ -151,43 +154,48 @@
   function mostrar() {
     const it = actual(), f = guia.fases[it.nf], intro = it.tipo === 'intro';
     document.querySelector('.voz').classList.toggle('intro', intro);
-    $('titulo').textContent = intro ? f.titulo : `${f.titulo}: ${it.trozo.toLowerCase()}`;
-    $('frase').textContent = intro ? f.idea : it.frase;
+    html($('titulo'), [`<span>${intro ? f.titulo : `${f.titulo}: ${it.trozo.toLowerCase()}`}</span>`, intro ? '' : `<small>giro ${it.k} de ${f.pasos.length}</small>`]);
+    vivo('frase', intro ? f.idea : it.frase);
     const acabado = guia.fases.length > 1 && guia.pos === guia.items.length - 1 && C.estaResuelto(it.estado);
-    $('lectura').textContent = intro ? f.ver : acabado ? 'Cubo resuelto. Mézclalo otra vez y repite.' : LECTURA[it.mov];
+    vivo('lectura', intro ? f.ver : acabado ? 'Cubo resuelto. Mézclalo otra vez y repite.' : LECTURA[it.mov]);
+    vivo('para', intro ? '' : f.para[it.k - 1]);
+    if (acabado) escena.celebrar();
     $('ficha').textContent = intro ? '' : signo(it.mov);
     // cinta de la fase actual, agrupada por trozos
     const base = guia.items.findIndex((x) => x.nf === it.nf), grupos = [];
-    f.pasos.forEach((p, i) => { const u = grupos[grupos.length - 1]; if (u && u.t === p.trozo) u.m.push([p.mov, i + 1]); else grupos.push({ t: p.trozo, m: [[p.mov, i + 1]] }); });
-    html($('cinta'), grupos.map((x) => `<div class="trozo"><span>${x.t}</span><div>${x.m.map(([m, k]) => `<button type="button" data-p="${base + k}" class="${k < it.k ? 'hecho' : ''}"${k === it.k ? ' aria-current="step"' : ''}>${signo(m)}</button>`).join('')}</div></div>`));
+    f.pasos.forEach((p, i) => { const u = grupos[grupos.length - 1]; if (u && u.g === p.grupo) u.m.push([p.mov, i + 1]); else grupos.push({ t: p.trozo, g: p.grupo, m: [[p.mov, i + 1]] }); });
+    html($('cinta'), grupos.map((x) => `<div class="trozo${x.m.some(([, k]) => k === it.k) ? ' activo' : ''}"><span>${x.t}</span><div>${x.m.map(([m, k]) => `<button type="button" data-p="${base + k}" class="${k < it.k ? 'hecho' : ''}"${k === it.k ? ' aria-current="step"' : ''}>${signo(m)}</button>`).join('')}</div></div>`));
     const cur = $('cinta').querySelector('[aria-current]');
     $('cinta').scrollLeft = cur ? cur.offsetLeft - $('cinta').offsetLeft - $('cinta').clientWidth / 2 : 0;
     const fin = guia.pos === guia.items.length - 1;
     $('adelante').disabled = fin; $('atras').disabled = $('inicio').disabled = guia.pos === 0;
     for (const b of document.querySelectorAll('#fases [data-fase]')) b.toggleAttribute('aria-current', Number(b.dataset.fase) === it.nf);
   }
-  const VEL = { lento: [62, 720], normal: [38, 520], rapido: [6, 260] };
+  // Cada color nombrado lleva al lado una muestra de su tono en el cubo.
+  const TONO = Object.fromEntries([...Object.entries(C.NOMBRE), ...Object.entries({ U: 'amarilla', D: 'blanca', L: 'roja' })].flatMap(([c, n]) => [[n, c], [n + 's', c]]));
+  function vivo(id, texto) { html($(id), [texto.replace(/\p{L}+/gu, (p) => { const c = TONO[p.toLowerCase()]; return c ? `<span class="tono" style="--t:${Colores.TINTA[c]}">${p}</span>` : p; })]); }
+  const VEL = { lento: [66, 820], normal: [42, 560], rapido: [6, 280] };
   function ir(p) {
     if (p < 0 || p >= guia.items.length || p === guia.pos) return;
-    escena.acabar();
     const antes = actual(), previo = guia.pos; guia.pos = p;
-    const it = actual(), ms = VEL[$('ritmo').value][1];
+    const it = actual(), ms = VEL[$('ritmo').value][1], seguido = Math.abs(p - previo) === 1 && it.nf === antes.nf;
+    if (!seguido) escena.acabar();
     if (it.nf !== antes.nf) encuadrar();
     mostrar();
-    if (p === previo + 1 && it.tipo === 'giro') escena.animar(it.mov, pintar, { ms, espera: ms * 0.55 });
-    else if (p === previo - 1 && antes.tipo === 'giro') escena.animar(C.invertir([antes.mov])[0], pintar, { ms: ms * 0.7 });
+    const f = guia.fases[it.nf];
+    if (seguido && p > previo) { etiquetar(f, it.k, it.k - 1); escena.animar(it.mov, () => pintar(it), { ms, espera: ms * 0.5 }); } else if (seguido) escena.animar(C.invertir([antes.mov])[0], () => pintar(it), { ms: ms * 0.75 });
     else pintar();
   }
-  function parar() { clearTimeout(guia.sonando); guia.sonando = 0; $('tocarTexto').textContent = 'Reproducir'; $('tocarIcono').setAttribute('d', 'M7 4v16l13-8z'); }
+  function parar() { clearTimeout(guia.sonando); guia.sonando = 0; $('tocar').setAttribute('aria-label', 'Reproducir'); $('tocarIcono').setAttribute('d', 'M7 4v16l13-8z'); }
   function tocar() {
     if (guia.sonando) { parar(); return; }
     if (guia.pos === guia.items.length - 1) ir(0);
-    $('tocarTexto').textContent = 'Pausa'; $('tocarIcono').setAttribute('d', 'M8 5v14M16 5v14');
+    $('tocar').setAttribute('aria-label', 'Pausa'); $('tocarIcono').setAttribute('d', 'M8 5v14M16 5v14');
     const seguir = () => {
       if (guia.pos === guia.items.length - 1) { parar(); return; }
       ir(guia.pos + 1);
       const [porLetra, ms] = VEL[$('ritmo').value], it = actual();
-      const leer = (it.tipo === 'intro' ? $('frase').textContent + $('lectura').textContent : it.frase).length * porLetra;
+      const leer = (it.tipo === 'intro' ? $('frase').textContent + $('lectura').textContent : it.frase + $('para').textContent.slice(0, 40)).length * porLetra;
       guia.sonando = setTimeout(seguir, Math.max(leer, ms * 1.9) + 150);
     };
     guia.sonando = setTimeout(seguir, 350);
@@ -201,10 +209,20 @@
   $('ritmo').onchange = guardar;
   const VISTA = [['frente', 'Ver por detrás'], ['detras', 'Ver por debajo'], ['abajo', 'Ver de frente']];
   let girado = 0;
-  $('vista').onclick = () => { girado = (girado + 1) % 3; escena.vista(VISTA[girado][0]); $('vista').textContent = VISTA[girado][1]; };
+  $('vista').onclick = () => { girado = (girado + 1) % 3; escena.vista(VISTA[girado][0]); $('vista').lastElementChild.textContent = VISTA[girado][1]; };
+  const ajustes = document.querySelector('.ajustes details');
+  addEventListener('pointerdown', (e) => { if (ajustes.open && !ajustes.contains(e.target)) ajustes.open = false; });
+  ajustes.onkeydown = (e) => { if (e.key === 'Escape') { ajustes.open = false; ajustes.firstElementChild.focus(); } };
   $('todos').onchange = () => { escena.acabar(); if (tab === 'practica') pintarReto(); else if (!red) pintar(); };
   $('espejo').onchange = () => escena.espejo($('espejo').checked);
-  const alCubo = () => { if (matchMedia('(max-width: 880px)').matches) document.querySelector('.campo').scrollIntoView({ behavior: 'smooth' }); };
+  const estrecho = () => matchMedia('(max-width: 880px), (max-height: 540px)').matches;
+  // En móvil, la pestaña lleva a su contenido; en Practica el cubo y las teclas ya se ven juntos.
+  const alPanel = () => { if (estrecho()) (tab === 'practica' ? document.querySelector('.campo') : document.querySelector('.panel')).scrollIntoView({ behavior: 'smooth' }); };
+  const alCubo = () => { if (estrecho()) document.querySelector('.campo').scrollIntoView({ behavior: 'smooth' }); };
+
+  /* ---------- controles de vidrio ---------- */
+  const gota = (el, i) => el.style.setProperty('--i', i);
+  Vidrio.lente(document.querySelector('.muelle')); Vidrio.lente(document.querySelector('nav'), { canto: 16, fuerza: 26, blur: 4 });
 
   /* ---------- Aprende ---------- */
   const leccion = { principiante: 0, fridrich: 0 };
@@ -302,21 +320,21 @@
   $('otraMezcla').onclick = () => { $('mezcla').value = C.mezcla(20).join(' '); resolverMezcla(); };
   function modoPintar(si) {
     pintando = si; $('formPintar').hidden = !si; $('formMezcla').hidden = si;
-    $('modoPintar').setAttribute('aria-pressed', si); $('modoMezcla').setAttribute('aria-pressed', !si);
+    $('modoPintar').setAttribute('aria-pressed', si); $('modoMezcla').setAttribute('aria-pressed', !si); gota($('modo'), si ? 1 : 0);
     if (si) verRed(); else resolverMezcla();
   }
   $('modoMezcla').onclick = () => modoPintar(false);
   $('modoPintar').onclick = () => modoPintar(true);
   const LUGAR = { U: [4, 1], L: [1, 4], F: [4, 4], R: [7, 4], B: [10, 4], D: [4, 7] };
-  html($('paleta'), ['D', 'U', 'F', 'B', 'R', 'L'].map((c) => `<button type="button" data-c="${c}" aria-label="${C.NOMBRE[c]}" style="background:${Dibujo.TINTA[c]}"></button>`));
+  html($('paleta'), ['D', 'U', 'F', 'B', 'R', 'L'].map((c) => `<button type="button" data-c="${c}" aria-label="${C.NOMBRE[c]}" style="--c:${Dibujo.TINTA[c]}"></button>`));
   html($('red'), C.FACETAS.map((f) => {
     const k = f.i % 9, [x, y] = LUGAR[f.cara], centro = k === 4;
     return `<button type="button" data-i="${f.i}" style="grid-column:${x + k % 3};grid-row:${y + Math.floor(k / 3)}"${centro ? ' disabled' : ''}></button>`;
   }).concat([['Arriba', 7, 1], ['Izquierda', 1, 3], ['Derecha', 7, 3], ['Atrás', 10, 3], ['Abajo', 7, 9]].map(([t, x, y]) => `<span aria-hidden="true" style="grid-area:${y}/${x}/auto/span 3">${t}</span>`)));
   function verRed() {
-    for (const b of $('red').querySelectorAll('button')) { const c = pintado[b.dataset.i]; b.style.background = c ? Dibujo.TINTA[c] : ''; b.setAttribute('aria-label', `${{ U: 'Arriba', D: 'Abajo', F: 'Frente', B: 'Atrás', R: 'Derecha', L: 'Izquierda' }[C.FACETAS[b.dataset.i].cara]} ${b.dataset.i % 9 + 1}: ${c ? C.NOMBRE[c] : 'sin pintar'}`); }
+    for (const b of $('red').querySelectorAll('button')) { const c = pintado[b.dataset.i]; if (c) b.style.setProperty('--c', Dibujo.TINTA[c]); else b.style.removeProperty('--c'); b.setAttribute('aria-label', `${{ U: 'Arriba', D: 'Abajo', F: 'Frente', B: 'Atrás', R: 'Derecha', L: 'Izquierda' }[C.FACETAS[b.dataset.i].cara]} ${b.dataset.i % 9 + 1}: ${c ? C.NOMBRE[c] : 'sin pintar'}`); }
     for (const b of $('paleta').children) b.setAttribute('aria-pressed', b.dataset.c === pincel);
-    parar(); escena.acabar(); enRed(true); resolucion = null; html($('fases'), []); html($('comparar'), []); escena.ponerMarco(null); verEspejo(false); escena.pintar(pintado.map((c) => c || 'X'));
+    parar(); escena.acabar(); enRed(true); resolucion = null; html($('fases'), []); html($('comparar'), []); escena.ponerMarco(null); escena.etiquetar([]); verEspejo(false); escena.pintar(pintado.map((c) => c || 'X'));
     voz('Pintando tu cubo', 'Copia los colores cara a cara.', 'Este cubo se pinta a la vez, para que lo compares con el tuyo.');
   }
   $('paleta').onclick = (e) => { const c = e.target.dataset.c; if (c) { pincel = c; verRed(); } };
@@ -327,7 +345,7 @@
     $('errorPintar').textContent = r.error || (resolver(r.estado) ? '' : 'Ese cubo ya está resuelto.');
     if (!$('errorPintar').textContent) alCubo();
   };
-  function voz(t, f, l) { document.querySelector('.voz').classList.add('intro'); $('titulo').textContent = t; $('frase').textContent = f; $('lectura').textContent = l; }
+  function voz(t, f, l) { document.querySelector('.voz').classList.add('intro'); $('titulo').textContent = t; vivo('frase', f); vivo('lectura', l); $('para').textContent = ''; }
 
   /* ---------- Practica ---------- */
   const reto = { caso: null, inicio: null, movs: [], base: 0, pistas: 0, hecho: false };
@@ -364,7 +382,7 @@
     amarilla: 'Consigue la cruz amarilla.', casar: 'Haz que los cuatro lados de la cruz casen.', colocar: 'Lleva cada esquina a su sitio.', girar: 'Gira las esquinas y termina el cubo.',
     oll: 'Deja toda la cara de arriba amarilla.', pll: 'Termina el cubo.', oll1: 'Consigue la cruz amarilla.',
   };
-  const CONSEJO = { f2l: 'Mira hacia dónde apunta el blanco y dónde está la arista.', esquina: 'Mira hacia dónde apunta el blanco.', media: 'Casa primero el color lateral con su centro.', cruz: 'Gira el cubo con el ratón para buscar las aristas blancas.', margarita: 'Gira el cubo con el ratón para buscar las aristas blancas.', pll: 'Busca faros y bloques en los lados.', girar: 'Trabaja solo con la esquina de delante a la derecha.' };
+  const CONSEJO = { f2l: 'Mira hacia dónde apunta el blanco y dónde está la arista.', esquina: 'Mira hacia dónde apunta el blanco.', media: 'Casa primero el color lateral con su centro.', cruz: 'Arrastra el fondo para girar el cubo y buscar las aristas blancas.', margarita: 'Arrastra el fondo para girar el cubo y buscar las aristas blancas.', pll: 'Busca faros y bloques en los lados.', girar: 'Trabaja solo con la esquina de delante a la derecha.' };
   const LOGRO = { ...P.LOGRO, cruz: S.cruzHecha, f2l: S.f2lHecho, oll1: P.LOGRO.amarilla, oll: (s) => S.f2lHecho(s) && S.caraArriba(s), pll: C.estaResuelto };
   const ABIERTO = { f2l: 'Hueco abierto: la base está rota un momento.', esquina: 'Hueco abierto: la base está rota un momento.', media: 'Hueco abierto: la base está rota un momento.', girar: 'El cubo parece deshecho. Es normal: sigue.' };
   const tres = (l) => l.filter(Boolean).length >= 3;
@@ -389,10 +407,12 @@
     verReto();
   }
   const estadoReto = () => C.aplicar(reto.inicio, reto.movs);
-  function pintarReto() {
-    const s = estadoReto();
+  function etiquetarReto(s) {
+    escena.etiquetar(MARCO[reto.fase.id] ? Foco.de({ ...reto.fase, pasos: [] }, 0, [s]).map((x) => ({ texto: x.texto, pos: C.FACETAS[s.indexOf(x.id)].pos })) : []);
+  }
+  function pintarReto(s = estadoReto(), movs = reto.movs) {
     escena.pintar(colorear(s, fuera(reto.fase)));
-    escena.ponerMarco(huecoDe(reto.fase), reto.movs, MARCO[reto.fase.id]); plano(s);
+    escena.ponerMarco(huecoDe(reto.fase), movs, MARCO[reto.fase.id]); plano(s); etiquetarReto(s);
   }
   function verReto() {
     const n = reto.movs.filter((m) => !/^[xyz]/.test(m)).length;
@@ -402,18 +422,17 @@
   }
   function girar(mov) {
     if (reto.hecho) return;
-    escena.acabar(); reto.movs.push(mov);
-    const s = estadoReto();
+    reto.movs.push(mov);
+    const s = estadoReto(), movs = [...reto.movs];
     if (!sigueElPlan() && estable(s)) { reto.base = reto.movs.length; reto.plan = null; }
     if (LOGRO[reto.fase.id](s)) {
       reto.hecho = true; racha = reto.pistas ? 0 : racha + 1;
       voz('Conseguido', 'Paso superado.', reto.pistas ? 'Repítelo ahora sin pistas para fijarlo.' : reto.caso.id ? `Era ${reto.caso.nombre}. Si te sale solo, márcalo como dominado en Casos.` : 'Pide otro caso para seguir con otra mezcla.');
     } else voz('Tu turno', estable(s) ? META[reto.fase.id] : ABIERTO[reto.fase.id] || 'Dos primeras capas abiertas: sigue hasta cerrarlas.', LECTURA[mov] || '');
-    verReto(); escena.animar(mov, pintarReto, { ms: 260 });
+    verReto(); escena.animar(mov, () => pintarReto(s, movs), { ms: 300 });
   }
   function quitar() {
     if (!reto.movs.length) return;
-    escena.acabar();
     const m = reto.movs.pop(); reto.hecho = false;
     if (reto.movs.length < reto.base) {
       reto.base = 0; reto.plan = null;
@@ -423,7 +442,7 @@
         reto.plan = null;
       }
     }
-    voz('Tu turno', META[reto.fase.id], ''); verReto(); escena.animar(C.invertir([m])[0], pintarReto, { ms: 220 });
+    voz('Tu turno', META[reto.fase.id], ''); verReto(); const s2 = estadoReto(), movs = [...reto.movs]; escena.animar(C.invertir([m])[0], () => pintarReto(s2, movs), { ms: 240 });
   }
   function pista() {
     if (reto.hecho) return;
@@ -450,7 +469,7 @@
   /* ---------- pestañas, teclado y arranque ---------- */
   const TABS = ['aprende', 'casos', 'resuelve', 'practica'];
   let tab = null;
-  function verMetodo() { for (const b of $('metodo').children) b.setAttribute('aria-pressed', b.dataset.metodo === metodo); verFamilias(); reto.caso = null; }
+  function verMetodo() { for (const b of $('metodo').children) b.setAttribute('aria-pressed', b.dataset.metodo === metodo); gota($('metodo'), metodo === 'fridrich' ? 1 : 0); verFamilias(); reto.caso = null; }
   $('metodo').onclick = (e) => {
     const m = e.target.dataset.metodo; if (!m || m === metodo) return;
     metodo = m; guardar(); verMetodo();
@@ -460,7 +479,8 @@
     if (!TABS.includes(t)) t = 'aprende';
     parar(); escena.acabar(); enRed(false); tab = t;
     for (const x of TABS) { $('p-' + x).hidden = x !== t; $('t-' + x).setAttribute('aria-selected', x === t); $('t-' + x).tabIndex = x === t ? 0 : -1; }
-    document.querySelector('.app').classList.toggle('practicando', t === 'practica');
+    gota(document.querySelector('nav'), TABS.indexOf(t)); document.querySelector('.app').classList.toggle('practicando', t === 'practica');
+    escena.alTocar(t === 'practica' ? girar : null);
     try { if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t); } catch { /* marco sin historial */ }
     if (sinCargar) return;
     if (t === 'aprende') abrirLeccion(leccion[metodo]);
@@ -468,7 +488,7 @@
     if (t === 'resuelve') { if (pintando && !resolucion) verRed(); else if (resolucion) verSolucion(); else resolverMezcla(); }
     if (t === 'practica') { if (reto.caso) empezarReto(); else elegirReto(); }
   }
-  document.querySelector('nav').onclick = (e) => { const t = e.target.dataset.tab; if (t) cambiar(t); };
+  document.querySelector('nav').onclick = (e) => { const t = e.target.closest('[data-tab]')?.dataset.tab; if (t) { cambiar(t); alPanel(); } };
   document.querySelector('nav').onkeydown = (e) => {
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
     e.preventDefault(); e.stopPropagation(); cambiar(TABS[(TABS.indexOf(tab) + d + 4) % 4]); $('t-' + tab).focus();
