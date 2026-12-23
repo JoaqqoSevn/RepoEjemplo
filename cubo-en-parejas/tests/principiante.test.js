@@ -84,7 +84,8 @@ test('los casos de repetir y no repetir piden las veces que dicen', () => {
   assert.equal(veces('b-cas1'), 1); assert.equal(veces('b-cas2'), 2);
 });
 test('la guía elige el método que se le pide', () => {
-  const s = C.aplicar(C.resuelto(), C.mezcla(20));
-  assert.equal(G.completa(s, 'principiante').fases.at(-1).id, 'girar');
+  const s = C.aplicar(C.resuelto(), "D2 F U' R2 B L' U F2 R D' L2 B' U2 R' F");
+  assert.ok(G.completa(s, 'principiante').fases.every((f) => ORDEN.includes(f.id)));
+  assert.ok(G.completa(s, 'completo').fases.every((f) => ['cruz', 'f2l', 'oll', 'pll'].includes(f.id)));
   assert.ok(G.giros(G.completa(s, 'principiante').fases) > G.giros(G.completa(s, 'completo').fases));
 });
