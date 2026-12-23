@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubo en parejas</title>
+<meta name="claude:search" content="Aplicación para aprender a resolver el cubo de Rubik 3x3 con CFOP (Fridrich) después del método de principiantes, centrada en el F2L. Un cubo 3D rosa y negro gira paso a paso y cada movimiento lleva una frase corta con su lógica. Incluye lecciones, los 41 casos de F2L, 16 algoritmos de OLL y PLL en dos vistazos, un solucionador para cualquier mezcla o cubo pintado y un modo de práctica con pistas.">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<main class="app">
+  <section class="campo" aria-label="Cubo y explicación">
+    <header>
+      <div>
+        <h1>Cubo en parejas</h1>
+        <p>Del método de principiantes a F2L</p>
+      </div>
+      <div class="plano">
+        <div id="plano" aria-hidden="true"></div>
+        <p id="planoTexto">Cruz entera
+4 parejas</p>
+      </div>
+    </header>
+    <div class="vitrina">
+      <div class="lienzo"><canvas id="cubo" aria-label="Cubo en 3D. Arrastra para girarlo."></canvas><div id="plan2d" hidden></div></div>
+      <div class="ajustes">
+        <button type="button" id="vista">Ver por detrás</button>
+        <label><input type="checkbox" id="todos"> Todos los colores</label>
+        <label><input type="checkbox" id="espejo"> Caras ocultas</label>
+      </div>
+    </div>
+    <div class="voz">
+      <span id="ficha" class="ficha" aria-hidden="true"></span>
+      <div aria-live="polite">
+        <p id="titulo"></p>
+        <p id="frase">Preparando el cubo.</p>
+        <p id="lectura"></p>
+      </div>
+    </div>
+    <div class="guia">
+      <div id="cinta" class="cinta" role="group" aria-label="Giros de este paso"></div>
+      <div class="mandos">
+        <button type="button" id="inicio" aria-label="Volver al principio"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+        <button type="button" id="atras" aria-label="Giro anterior"><svg viewBox="0 0 24 24"><path d="m15 5-9 7 9 7z"/></svg></button>
+        <button type="button" id="tocar" class="fuerte"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="tocarIcono" d="M7 4v16l13-8z"/></svg><span id="tocarTexto">Reproducir</span></button>
+        <button type="button" id="adelante" class="fuerte"><span>Siguiente</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 9 7-9 7z"/></svg></button>
+        <label class="ritmo">Ritmo
+          <select id="ritmo"><option value="lento">Lento</option><option value="normal" selected>Normal</option><option value="rapido">Rápido</option></select>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <nav role="tablist" aria-label="Secciones">
+      <button type="button" role="tab" id="t-aprende" aria-controls="p-aprende" data-tab="aprende">Aprende</button>
+      <button type="button" role="tab" id="t-casos" aria-controls="p-casos" data-tab="casos">Casos</button>
+      <button type="button" role="tab" id="t-resuelve" aria-controls="p-resuelve" data-tab="resuelve">Resuelve</button>
+      <button type="button" role="tab" id="t-practica" aria-controls="p-practica" data-tab="practica">Practica</button>
+    </nav>
+
+    <div id="p-aprende" role="tabpanel" aria-labelledby="t-aprende"><ol id="lecciones" class="lecciones"></ol></div>
+
+    <div id="p-casos" role="tabpanel" aria-labelledby="t-casos" hidden>
+      <div class="cabeza">
+        <h2>Los 57 casos</h2>
+        <p id="progreso"></p>
+        <div class="barra"><i id="progresoBarra"></i></div>
+        <div id="detalle" class="detalle"></div>
+      </div>
+      <div id="listaCasos"></div>
+    </div>
+
+    <div id="p-resuelve" role="tabpanel" aria-labelledby="t-resuelve" hidden>
+      <h2>Sigue la solución con tu cubo</h2>
+      <div class="modo" role="group" aria-label="Cómo empezar">
+        <button type="button" id="modoMezcla" aria-pressed="true">Con una mezcla</button>
+        <button type="button" id="modoPintar" aria-pressed="false">Pintando mi cubo</button>
+      </div>
+      <form id="formMezcla">
+        <p>Sujeta tu cubo resuelto con el amarillo arriba y el verde delante, y haz estos giros.</p>
+        <label for="mezcla">Mezcla</label>
+        <textarea id="mezcla" rows="2" spellcheck="false" autocomplete="off" autocapitalize="characters"></textarea>
+        <div class="fila"><button type="submit" class="fuerte">Resolver esta mezcla</button><button type="button" id="otraMezcla">Otra mezcla</button></div>
+        <p id="errorMezcla" class="error" role="alert"></p>
+      </form>
+      <div id="formPintar" hidden>
+        <p>Sujeta tu cubo con el centro amarillo arriba y el verde delante. Elige un color y toca las pegatinas. Para los lados, gira el cubo sin inclinarlo; para la base, levántala hacia ti desde el frente.</p>
+        <div id="paleta" class="paleta" role="group" aria-label="Color"></div>
+        <div id="red" class="red"></div>
+        <div class="fila"><button type="button" class="fuerte" id="resolverPintado">Resolver mi cubo</button><button type="button" id="vaciar">Vaciar</button></div>
+        <p id="errorPintar" class="error" role="alert"></p>
+      </div>
+      <div id="fases"></div>
+    </div>
+
+    <div id="p-practica" role="tabpanel" aria-labelledby="t-practica" hidden>
+      <h2 id="tituloPractica">Tu turno</h2>
+      <p id="retoTexto">Resuélvelo tú con los botones o con el teclado: R, U, F… y la tecla Mayús para el giro contrario.</p>
+      <div class="fila" id="eleccion">
+        <label for="familia">Practicar</label>
+        <select id="familia"></select>
+        <button type="button" id="otroReto">Otro caso</button>
+      </div>
+      <p id="marcador" class="marcador" aria-live="polite"></p>
+      <div id="teclas" class="teclas"></div>
+      <div class="fila"><button type="button" class="fuerte" id="pista">Dame una pista</button><button type="button" id="deshacer">Deshacer</button><button type="button" id="repetir">Empezar de nuevo</button><button type="button" id="verSolucion">Ver la solución</button></div>
+      <p id="hechos" class="hechos"></p>
+    </div>
+  </section>
+</main>
+<script src="vendor/three.min.js"></script>
+<script src="js/cubo.js"></script>
+<script src="js/algoritmos.js"></script>
+<script src="js/solucion.js"></script>
+<script src="js/frases.js"></script>
+<script src="js/guia.js"></script>
+<script src="js/lecciones.js"></script>
+<script src="js/dibujo.js"></script>
+<script src="js/escena.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

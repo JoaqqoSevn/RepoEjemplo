@@ -1,0 +1,401 @@
+/* Interfaz: une la escena, la guía paso a paso y los cuatro paneles. */
+{
+  'use strict';
+  const C = Cubo, S = Solucion, A = Algoritmos, G = Guia, F = Frases;
+  const $ = (id) => document.getElementById(id);
+  const html = (el, partes) => { el.innerHTML = partes.join(''); };
+  const signo = (m) => m.replace("'", '′');
+  const algo = (movs) => movs.map(signo).join(' ');
+  const LECTURA = {
+    R: 'La derecha sube', "R'": 'La derecha baja', R2: 'La derecha, media vuelta',
+    L: 'La izquierda baja', "L'": 'La izquierda sube', L2: 'La izquierda, media vuelta',
+    U: 'Arriba, hacia la izquierda', "U'": 'Arriba, hacia la derecha', U2: 'Arriba, media vuelta',
+    D: 'La base, hacia la derecha', "D'": 'La base, hacia la izquierda', D2: 'La base, media vuelta',
+    F: 'El frente, como el reloj', "F'": 'El frente, contra el reloj', F2: 'El frente, media vuelta',
+    B: 'La cara de atrás baja por la derecha y sube por la izquierda', "B'": 'La cara de atrás baja por la izquierda y sube por la derecha', B2: 'La cara de atrás, media vuelta',
+    M: 'La columna central baja', "M'": 'La columna central sube', M2: 'La columna central, media vuelta',
+    r: 'Las dos columnas de la derecha suben', "r'": 'Las dos columnas de la derecha bajan',
+    y: 'Todo el cubo, hacia la izquierda', "y'": 'Todo el cubo, hacia la derecha', y2: 'Todo el cubo, media vuelta',
+  };
+
+  /* ---------- memoria en este navegador ---------- */
+  const CLAVE = 'cubo-en-parejas';
+  const memoria = (() => { try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { return {}; } })();
+  const sabidos = new Set(memoria.sabidos || []), vistas = new Set(memoria.vistas || []);
+  const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify({ sabidos: [...sabidos], vistas: [...vistas], ritmo: $('ritmo').value })); } catch { /* sin almacenamiento */ } };
+
+  /* ---------- catálogo de casos ---------- */
+  const CATALOGO = [];
+  for (const c of S.CASOS) {
+    const e = F.pareja(c);
+    CATALOGO.push({ id: c.id, num: c.num, grupo: c.familia, nombre: `Caso ${c.num}`, titulo: `Caso ${c.num}`, ver: e.ver, idea: e.idea, movs: c.movs, fase: { id: 'f2l', titulo: `Caso ${c.num}`, colores: c.colores, inicio: c.inicio, pasos: e.pasos, ver: e.ver, idea: e.idea } });
+  }
+  for (const [id, casos] of [['oll1', A.OLL_ARISTAS], ['oll2', A.OLL_ESQUINAS], ['pll1', A.PLL_ESQUINAS], ['pll2', A.PLL_ARISTAS]]) for (const a of casos) {
+    const l = G.ultimaCapa(a);
+    CATALOGO.push({ id: a.id, grupo: id, nombre: a.nombre, titulo: a.nombre, ver: a.ver, idea: a.idea, movs: l.movs, fase: { id, titulo: a.nombre, inicio: l.inicio, pasos: l.pasos, ver: a.ver, idea: a.idea } });
+  }
+  const buscarCaso = (id) => CATALOGO.find((c) => c.id === id || c.num === id);
+
+  /* ---------- qué pegatinas se apagan en cada fase ---------- */
+  const pegatinasDe = (cols) => C.PIEZAS.find((p) => p.f.length === cols.length && cols.every((c) => p.f.some((i) => C.color(i) === c))).f;
+  const CENTROS = C.FACETAS.filter((f) => f.pos.filter(Boolean).length === 1).map((f) => f.i);
+  const TODAS = C.FACETAS.map((f) => f.i);
+  function apagadas(fase) {
+    const s = fase.inicio, base = C.centro(s, 'D'), techo = C.centro(s, 'U'), lados = S.LADOS.map((l) => C.centro(s, l));
+    const cruz = lados.flatMap((l) => pegatinasDe([base, l]));
+    const parejas = [0, 1, 2, 3].map((k) => [lados[k], lados[(k + 1) % 4]]);
+    const deParejas = (ps) => ps.flatMap(([a, b]) => [...pegatinasDe([base, a, b]), ...pegatinasDe([a, b])]);
+    let ven;
+    if (fase.id === 'cruz') ven = [...CENTROS, ...cruz];
+    else if (fase.id === 'f2l') {
+      const hechas = S.parejasHechas(s).map((ok, k) => ok && parejas[k]).filter(Boolean);
+      ven = [...CENTROS, ...cruz, ...deParejas([...hechas, fase.colores])];
+    } else if (fase.id.startsWith('oll')) ven = [...CENTROS, ...cruz, ...deParejas(parejas), ...TODAS.filter((i) => C.color(i) === techo)];
+    else ven = TODAS;
+    const v = new Set(ven);
+    return new Set(TODAS.filter((i) => !v.has(i)));
+  }
+  const colorear = (estado, fuera) => Array.from(estado, (i) => (fuera.has(i) ? 'X' : C.color(i)));
+
+  /* ---------- escena (con reserva en 2D si no hay WebGL) ---------- */
+  let escena;
+  try { escena = Escena.crear($('cubo')); } catch (e) {
+    $('cubo').hidden = true; $('plan2d').hidden = false; $('vista').hidden = true; $('espejo').parentElement.hidden = true;
+    escena = { animar: (m, fin) => fin(), acabar() {}, pintar: (c) => html($('plan2d'), [Dibujo.esquina(c)]), ponerMarco() {}, espejo() {}, vista() {}, tema() {} };
+  }
+  const tema = () => escena.tema(getComputedStyle(document.body).color.match(/\d+/g).slice(0, 3).reduce((n, v) => n * 256 + Number(v), 0));
+  tema();
+  const moTema = new MutationObserver(tema); moTema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tema);
+
+  /* ---------- plano de la base: qué está en su sitio ahora mismo ---------- */
+  function plano(estado) {
+    const T = Dibujo.TINTA, col = (c) => T[C.centro(estado, c)], par = S.parejasHechas(estado);
+    const cruz = S.LADOS.map((l) => C.colorEn(estado, S.abajo(l), 'D') === C.centro(estado, 'D') && C.colorEn(estado, S.abajo(l), l) === C.centro(estado, l));
+    const xy = { F: [1, 2], R: [2, 1], B: [1, 0], L: [0, 1] }, q = (x, y) => [x * 32 + 3, y * 32 + 3];
+    const t = [`<rect x="0" y="0" width="100" height="100" rx="12" fill="#1c141b"/><rect x="35" y="35" width="30" height="30" rx="6" fill="${col('D')}"/>`];
+    S.LADOS.forEach((l, i) => { const [x, y] = q(...xy[l]); t.push(cruz[i] ? `<rect x="${x}" y="${y}" width="30" height="30" rx="6" fill="${col('D')}"/><circle cx="${x + 15}" cy="${y + 15}" r="8" fill="${col(l)}"/>` : `<rect x="${x + 2}" y="${y + 2}" width="26" height="26" rx="5" fill="none" stroke="${T.X}" stroke-width="3" stroke-dasharray="5 4"/>`); });
+    S.HUECOS.forEach(({ caras: [a, b] }, i) => {
+      const cx = [a, b].includes('R') ? 2 : 0, cy = [a, b].includes('F') ? 2 : 0, [x, y] = q(cx, cy), fr = [a, b].includes('F') ? 'F' : 'B', la = [a, b].includes('R') ? 'R' : 'L';
+      if (!par[i]) { t.push(`<rect x="${x + 2}" y="${y + 2}" width="26" height="26" rx="5" fill="none" stroke="${T.X}" stroke-width="3" stroke-dasharray="5 4"/>`); return; }
+      t.push(`<rect x="${x}" y="${y}" width="30" height="30" rx="6" fill="${col(la)}"/><rect x="${x}" y="${cy ? y + 15 : y}" width="30" height="15" rx="5" fill="${col(fr)}"/>`);
+    });
+    html($('plano'), [`<svg viewBox="0 0 100 100">${t.join('')}</svg>`]);
+    const n = par.filter(Boolean).length;
+    $('planoTexto').textContent = `${cruz.every(Boolean) ? 'Cruz entera' : `Cruz: ${cruz.filter(Boolean).length} de 4`}\n${n} ${n === 1 ? 'pareja' : 'parejas'}`;
+  }
+
+  /* ---------- reproductor ---------- */
+  const guia = { fases: [], items: [], pos: 0, sonando: 0 };
+  let red = false; // el cubo muestra lo que se está pintando, no una guía
+  const enRed = (si) => { red = si; $('plano').parentElement.hidden = si; document.querySelector('.app').classList.toggle('pintando', si); };
+  const fuera = (fase) => ($('todos').checked ? new Set() : fase.fuera);
+  const actual = () => guia.items[guia.pos];
+
+  function cargar(fases, pos = 0) {
+    parar(); escena.acabar(); enRed(false);
+    guia.fases = fases.map((f) => ({ ...f, fuera: apagadas(f) }));
+    guia.items = guia.fases.flatMap((f, nf) => {
+      let s = f.inicio;
+      return [{ tipo: 'intro', nf, k: 0, estado: s }, ...f.pasos.map((p, i) => { s = C.mover(s, p.mov); return { ...p, tipo: 'giro', nf, k: i + 1, estado: s }; })];
+    });
+    guia.pos = Math.min(pos, guia.items.length - 1);
+    encuadrar(); mostrar(); pintar();
+  }
+  function encuadrar() {
+    const f = guia.fases[actual().nf];
+    escena.vista(f.id === 'f2l' ? 'frente' : f.id === 'cruz' ? 'cruz' : 'techo'); girado = 0; $('vista').textContent = VISTA[0][1];
+    verEspejo(f.id === 'cruz');
+  }
+  // La cruz se hace en la base: ahí las caras ocultas se enseñan siempre.
+  function verEspejo(siempre) {
+    $('espejo').disabled = $('espejo').indeterminate = siempre;
+    escena.espejo(siempre || $('espejo').checked);
+  }
+  function pintar() {
+    const it = actual(), f = guia.fases[it.nf];
+    escena.pintar(colorear(it.estado, fuera(f)));
+    let hueco = null;
+    if (f.id === 'f2l') hueco = S.HUECOS.findIndex((h) => h.caras.every((c) => f.colores.includes(C.centro(f.inicio, c))));
+    escena.ponerMarco(hueco, f.pasos.slice(0, it.k).map((p) => p.mov));
+    plano(it.estado);
+  }
+  function mostrar() {
+    const it = actual(), f = guia.fases[it.nf], intro = it.tipo === 'intro';
+    document.querySelector('.voz').classList.toggle('intro', intro);
+    $('titulo').textContent = intro ? f.titulo : `${f.titulo}: ${it.trozo.toLowerCase()}`;
+    $('frase').textContent = intro ? f.idea : it.frase;
+    const acabado = guia.fases.length > 1 && guia.pos === guia.items.length - 1 && C.estaResuelto(it.estado);
+    $('lectura').textContent = intro ? f.ver : acabado ? 'Cubo resuelto. Mézclalo otra vez y repite.' : LECTURA[it.mov];
+    $('ficha').textContent = intro ? '' : signo(it.mov);
+    // cinta de la fase actual, agrupada por trozos
+    const base = guia.items.findIndex((x) => x.nf === it.nf), grupos = [];
+    f.pasos.forEach((p, i) => { const u = grupos[grupos.length - 1]; if (u && u.t === p.trozo) u.m.push([p.mov, i + 1]); else grupos.push({ t: p.trozo, m: [[p.mov, i + 1]] }); });
+    html($('cinta'), grupos.map((x) => `<div class="trozo"><span>${x.t}</span><div>${x.m.map(([m, k]) => `<button type="button" data-p="${base + k}" class="${k < it.k ? 'hecho' : ''}"${k === it.k ? ' aria-current="step"' : ''}>${signo(m)}</button>`).join('')}</div></div>`));
+    const cur = $('cinta').querySelector('[aria-current]');
+    $('cinta').scrollLeft = cur ? cur.offsetLeft - $('cinta').offsetLeft - $('cinta').clientWidth / 2 : 0;
+    const fin = guia.pos === guia.items.length - 1;
+    $('adelante').disabled = fin; $('atras').disabled = $('inicio').disabled = guia.pos === 0;
+    for (const b of document.querySelectorAll('#fases [data-fase]')) b.toggleAttribute('aria-current', Number(b.dataset.fase) === it.nf);
+  }
+  const VEL = { lento: [62, 720], normal: [38, 520], rapido: [6, 260] };
+  function ir(p) {
+    if (p < 0 || p >= guia.items.length || p === guia.pos) return;
+    escena.acabar();
+    const antes = actual(), previo = guia.pos; guia.pos = p;
+    const it = actual(), ms = VEL[$('ritmo').value][1];
+    if (it.nf !== antes.nf) encuadrar();
+    mostrar();
+    if (p === previo + 1 && it.tipo === 'giro') escena.animar(it.mov, pintar, { ms, espera: ms * 0.55 });
+    else if (p === previo - 1 && antes.tipo === 'giro') escena.animar(C.invertir([antes.mov])[0], pintar, { ms: ms * 0.7 });
+    else pintar();
+  }
+  function parar() { clearTimeout(guia.sonando); guia.sonando = 0; $('tocarTexto').textContent = 'Reproducir'; $('tocarIcono').setAttribute('d', 'M7 4v16l13-8z'); }
+  function tocar() {
+    if (guia.sonando) { parar(); return; }
+    if (guia.pos === guia.items.length - 1) ir(0);
+    $('tocarTexto').textContent = 'Pausa'; $('tocarIcono').setAttribute('d', 'M8 5v14M16 5v14');
+    const seguir = () => {
+      if (guia.pos === guia.items.length - 1) { parar(); return; }
+      ir(guia.pos + 1);
+      const [porLetra, ms] = VEL[$('ritmo').value], it = actual();
+      const leer = (it.tipo === 'intro' ? $('frase').textContent + $('lectura').textContent : it.frase).length * porLetra;
+      guia.sonando = setTimeout(seguir, Math.max(leer, ms * 1.9) + 150);
+    };
+    guia.sonando = setTimeout(seguir, 350);
+  }
+  $('tocar').onclick = tocar;
+  $('adelante').onclick = () => { parar(); ir(guia.pos + 1); };
+  $('atras').onclick = () => { parar(); ir(guia.pos - 1); };
+  $('inicio').onclick = () => { parar(); ir(0); };
+  $('cinta').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { parar(); ir(Number(b.dataset.p)); $('cinta').querySelector('[aria-current]')?.focus(); } };
+  $('ritmo').value = VEL[memoria.ritmo] ? memoria.ritmo : 'normal';
+  $('ritmo').onchange = guardar;
+  const VISTA = [['frente', 'Ver por detrás'], ['detras', 'Ver por debajo'], ['abajo', 'Ver de frente']];
+  let girado = 0;
+  $('vista').onclick = () => { girado = (girado + 1) % 3; escena.vista(VISTA[girado][0]); $('vista').textContent = VISTA[girado][1]; };
+  $('todos').onchange = () => { escena.acabar(); if (tab === 'practica') pintarReto(); else if (!red) pintar(); };
+  $('espejo').onchange = () => escena.espejo($('espejo').checked);
+  const alCubo = () => { if (matchMedia('(max-width: 880px)').matches) document.querySelector('.campo').scrollIntoView({ behavior: 'smooth' }); };
+
+  /* ---------- Aprende ---------- */
+  let leccion = 0;
+  function fasesDemo(d) {
+    if (d.mezcla) return G.completa(C.aplicar(C.resuelto(), d.mezcla)).fases.filter((f) => f.id === d.solo);
+    return [buscarCaso(d.caso || d.ll).fase];
+  }
+  function verLecciones() {
+    html($('lecciones'), Lecciones.map((l, i) => `<li class="${i === leccion ? 'abierta' : ''} ${vistas.has(l.id) ? 'vista' : ''}">
+      <button type="button" data-l="${i}" aria-expanded="${i === leccion}">${l.titulo}</button>
+      ${i === leccion ? `<div class="cuerpo">${l.texto.map((t) => `<p>${t}</p>`).join('')}
+        ${l.barras ? `<div class="barras">${l.barras.map(([n, v, t]) => `<div>${n}, ${t}<div>${'<i></i>'.repeat(v)}</div></div>`).join('')}</div>` : ''}
+        <div class="fila">${l.demos.map((d, k) => `<button type="button" data-demo="${k}">${d.t}</button>`).join('')}</div>
+        <div class="fila">${l.practica ? `<button type="button" data-practica="${l.practica}">Practicar esto</button>` : ''}<button type="button" class="fuerte" data-l="${i + 1 < Lecciones.length ? i + 1 : 'fin'}">${i + 1 < Lecciones.length ? 'Siguiente lección' : 'Resolver un cubo entero'}</button></div></div>` : ''}</li>`));
+  }
+  function abrirLeccion(i) {
+    leccion = i; vistas.add(Lecciones[i].id); guardar(); verLecciones(); cargar(fasesDemo(Lecciones[i].demos[0]));
+  }
+  $('lecciones').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.demo) { cargar(fasesDemo(Lecciones[leccion].demos[b.dataset.demo])); alCubo(); tocar(); } else if (b.dataset.practica) { $('familia').value = b.dataset.practica; elegirReto(); cambiar('practica'); } else if (b.dataset.l === 'fin') cambiar('resuelve');
+    else { abrirLeccion(Number(b.dataset.l)); $('lecciones').querySelector(`[data-l="${leccion}"]`).focus(); }
+  };
+
+  /* ---------- Casos ---------- */
+  let elegido = 'f10';
+  const GRUPOS = [...Object.entries(Familias).map(([id, [t, d]]) => [id, t, d]),
+    ['oll1', 'OLL: cruz amarilla', 'Primer vistazo: orienta las aristas.'], ['oll2', 'OLL: esquinas', 'Segundo vistazo: todo amarillo arriba.'],
+    ['pll1', 'PLL: esquinas', 'Primer vistazo: cada esquina en su sitio.'], ['pll2', 'PLL: aristas', 'Segundo vistazo: cubo resuelto.']];
+  html($('listaCasos'), GRUPOS.map(([id, t, d]) => `<section class="familia"><h3>${t}</h3><p>${d}</p><div class="casos">${CATALOGO.filter((c) => c.grupo === id).map((c) => {
+    const cols = colorear(c.fase.inicio, apagadas(c.fase));
+    return `<button type="button" data-caso="${c.id}">${c.num ? Dibujo.esquina(cols) : Dibujo.techo(cols)}<b>${c.num || c.nombre}</b><span>${algo(c.movs)}</span></button>`;
+  }).join('')}</div></section>`));
+  function verCaso() {
+    const c = buscarCaso(elegido), si = sabidos.has(c.id);
+    html($('detalle'), [`<h3>${c.nombre}</h3><p>${c.ver}</p><p><strong>${algo(c.movs)}</strong></p><div class="fila"><button type="button" class="fuerte" data-a="practicar">Practicar este caso</button><button type="button" data-a="sabido" aria-pressed="${si}">${si ? 'Ya lo domino ✓' : 'Marcar como dominado'}</button></div>`]);
+    for (const b of $('listaCasos').querySelectorAll('[data-caso]')) { b.toggleAttribute('aria-current', b.dataset.caso === elegido); b.classList.toggle('sabido', sabidos.has(b.dataset.caso)); }
+    $('progreso').textContent = sabidos.size ? `Dominas ${sabidos.size} de ${CATALOGO.length}.` : 'Marca los que ya te salgan sin mirar.';
+    $('progresoBarra').style.width = `${sabidos.size / CATALOGO.length * 100}%`;
+  }
+  $('listaCasos').onclick = (e) => { const b = e.target.closest('[data-caso]'); if (!b) return; elegido = b.dataset.caso; verCaso(); cargar([buscarCaso(elegido).fase]); alCubo(); };
+  $('detalle').onclick = (e) => {
+    const a = e.target.closest('button')?.dataset.a;
+    if (a === 'sabido') { if (!sabidos.delete(elegido)) sabidos.add(elegido); guardar(); verCaso(); $('detalle').querySelector('[data-a=sabido]').focus(); }
+    if (a === 'practicar') { elegirReto(elegido); cambiar('practica'); }
+  };
+
+  /* ---------- Resuelve ---------- */
+  let resolucion = null, pintando = false, pintado = C.colores(C.resuelto()), pincel = 'D';
+  const PASO = { cruz: 'Cruz', f2l: 'F2L', oll1: 'OLL, aristas', oll2: 'OLL, esquinas', pll1: 'PLL, esquinas', pll2: 'PLL, aristas' };
+  const contar = (f) => f.pasos.filter((p) => p.mov[0] !== 'y').length;
+  function resolver(estado) {
+    resolucion = G.completa(estado).fases;
+    if (!resolucion.length) return false;
+    html($('fases'), [`<h3>${resolucion.reduce((n, f) => n + contar(f), 0)} giros en total</h3><ol class="fases">${resolucion.map((f, i) => `<li><button type="button" data-fase="${i}"><b>${f.id === 'f2l' ? f.titulo : f.id === 'cruz' ? f.titulo : `${PASO[f.id]}: ${f.titulo}`}</b><span>${contar(f)} ${contar(f) === 1 ? 'giro' : 'giros'}</span><small>${algo(f.pasos.map((p) => p.mov))}</small></button></li>`).join('')}</ol>`]);
+    cargar(resolucion);
+    return true;
+  }
+  $('fases').onclick = (e) => { const b = e.target.closest('[data-fase]'); if (!b) return; parar(); if (guia.fases.length !== resolucion.length) cargar(resolucion); ir(guia.items.findIndex((x) => x.nf === Number(b.dataset.fase))); alCubo(); };
+  function resolverMezcla() {
+    $('errorMezcla').textContent = '';
+    try {
+      const movs = C.parsear($('mezcla').value);
+      if (!movs.length) throw new Error('Escribe una mezcla o pide otra.');
+      if (!resolver(C.aplicar(C.resuelto(), movs))) throw new Error('Esa mezcla deja el cubo resuelto. Añade algún giro.');
+      return true;
+    } catch (e) { $('errorMezcla').textContent = e.message; return false; }
+  }
+  $('formMezcla').onsubmit = (e) => { e.preventDefault(); if (resolverMezcla()) alCubo(); };
+  $('otraMezcla').onclick = () => { $('mezcla').value = C.mezcla(20).join(' '); resolverMezcla(); };
+  function modoPintar(si) {
+    pintando = si; $('formPintar').hidden = !si; $('formMezcla').hidden = si;
+    $('modoPintar').setAttribute('aria-pressed', si); $('modoMezcla').setAttribute('aria-pressed', !si);
+    if (si) verRed(); else resolverMezcla();
+  }
+  $('modoMezcla').onclick = () => modoPintar(false);
+  $('modoPintar').onclick = () => modoPintar(true);
+  const LUGAR = { U: [4, 1], L: [1, 4], F: [4, 4], R: [7, 4], B: [10, 4], D: [4, 7] };
+  html($('paleta'), ['D', 'U', 'F', 'B', 'R', 'L'].map((c) => `<button type="button" data-c="${c}" aria-label="${C.NOMBRE[c]}" style="background:${Dibujo.TINTA[c]}"></button>`));
+  html($('red'), C.FACETAS.map((f) => {
+    const k = f.i % 9, [x, y] = LUGAR[f.cara], centro = k === 4;
+    return `<button type="button" data-i="${f.i}" style="grid-column:${x + k % 3};grid-row:${y + Math.floor(k / 3)}"${centro ? ' disabled' : ''}></button>`;
+  }).concat([['Arriba', 7, 1], ['Izquierda', 1, 3], ['Derecha', 7, 3], ['Atrás', 10, 3], ['Abajo', 7, 9]].map(([t, x, y]) => `<span aria-hidden="true" style="grid-area:${y}/${x}/auto/span 3">${t}</span>`)));
+  function verRed() {
+    for (const b of $('red').querySelectorAll('button')) { const c = pintado[b.dataset.i]; b.style.background = c ? Dibujo.TINTA[c] : ''; b.setAttribute('aria-label', `${{ U: 'Arriba', D: 'Abajo', F: 'Frente', B: 'Atrás', R: 'Derecha', L: 'Izquierda' }[C.FACETAS[b.dataset.i].cara]} ${b.dataset.i % 9 + 1}: ${c ? C.NOMBRE[c] : 'sin pintar'}`); }
+    for (const b of $('paleta').children) b.setAttribute('aria-pressed', b.dataset.c === pincel);
+    parar(); escena.acabar(); enRed(true); resolucion = null; html($('fases'), []); escena.ponerMarco(null); verEspejo(false); escena.pintar(pintado.map((c) => c || 'X'));
+    voz('Pintando tu cubo', 'Copia los colores cara a cara.', 'Este cubo se pinta a la vez, para que lo compares con el tuyo.');
+  }
+  $('paleta').onclick = (e) => { const c = e.target.dataset.c; if (c) { pincel = c; verRed(); } };
+  $('red').onclick = (e) => { const i = e.target.dataset.i; if (i !== undefined) { pintado[i] = pintado[i] === pincel ? null : pincel; $('errorPintar').textContent = ''; verRed(); } };
+  $('vaciar').onclick = () => { pintado = C.FACETAS.map((f) => (f.i % 9 === 4 ? f.cara : null)); $('errorPintar').textContent = ''; verRed(); };
+  $('resolverPintado').onclick = () => {
+    const r = C.desdeColores(pintado);
+    $('errorPintar').textContent = r.error || (resolver(r.estado) ? '' : 'Ese cubo ya está resuelto.');
+    if (!$('errorPintar').textContent) alCubo();
+  };
+  function voz(t, f, l) { document.querySelector('.voz').classList.add('intro'); $('titulo').textContent = t; $('frase').textContent = f; $('lectura').textContent = l; }
+
+  /* ---------- Practica ---------- */
+  const reto = { caso: null, inicio: null, movs: [], base: 0, pistas: 0, hecho: false };
+  let racha = 0;
+  html($('familia'), [['todo', 'Todo el F2L'], ...Object.entries(Familias).slice(0, 3).map(([id, [t]]) => [id, t]), ['dentro', 'Piezas atascadas'], ['oll', 'Última capa: OLL'], ['pll', 'Última capa: PLL']].map(([v, t]) => `<option value="${v}">${t}</option>`));
+  const DENTRO = ['esquinaDentro', 'aristaDentro', 'ambasDentro'];
+  const vale = (c, f) => (f === 'todo' ? c.num : f === 'dentro' ? DENTRO.includes(c.grupo) : f === 'oll' || f === 'pll' ? c.grupo.startsWith(f) : c.grupo === f);
+  const azar = (l) => l[Math.floor(Math.random() * l.length)];
+  function elegirReto(id) {
+    const c = id ? buscarCaso(id) : azar(CATALOGO.filter((x) => vale(x, $('familia').value) && x !== reto.caso));
+    const s0 = C.aplicar(C.resuelto(), azar([[], ['y'], ['y2'], ["y'"]])); // cambia los colores de la pareja
+    const inicio = C.aplicar(C.aplicar(s0, C.invertir(c.movs)), azar([[], ['U'], ['U2'], ["U'"]]));
+    Object.assign(reto, { caso: c, inicio, movs: [], base: 0, pistas: 0, hecho: false });
+    const f = { id: c.fase.id, inicio, colores: c.num ? [C.centro(inicio, 'F'), C.centro(inicio, 'R')] : null };
+    reto.fase = { ...f, fuera: apagadas(f) };
+    // sin girar arriba la guía puede ahorrar o añadir un giro: se compara con lo que ella haría aquí
+    reto.minimo = contar(G.completa(inicio).fases[0]);
+    if (tab === 'practica') empezarReto();
+  }
+  const META = { f2l: 'Mete la pareja en su hueco.', oll1: 'Consigue la cruz amarilla.', oll2: 'Deja toda la cara de arriba amarilla.', pll1: 'Coloca las cuatro esquinas.', pll2: 'Termina el cubo.' };
+  function empezarReto() {
+    escena.vista(reto.caso.num ? 'frente' : 'techo'); verEspejo(false);
+    pintarReto();
+    voz('Tu turno', META[reto.fase.id], reto.caso.num ? 'Mira hacia dónde apunta el blanco y dónde está la arista.' : 'Busca primero qué dibujo forma el amarillo o qué colores coinciden.');
+    verReto();
+  }
+  const estadoReto = () => C.aplicar(reto.inicio, reto.movs);
+  function pintarReto() {
+    const s = estadoReto();
+    escena.pintar(colorear(s, fuera(reto.fase)));
+    escena.ponerMarco(reto.caso.num ? 0 : null, reto.movs); plano(s);
+  }
+  function verReto() {
+    const n = reto.movs.filter((m) => m[0] !== 'y').length;
+    $('hechos').textContent = algo(reto.movs);
+    $('deshacer').disabled = $('repetir').disabled = !reto.movs.length; $('pista').disabled = reto.hecho;
+    $('marcador').textContent = reto.hecho ? `Hecho en ${n} giros. La guía lo hace en ${reto.minimo}.${racha > 1 ? ` Llevas ${racha} seguidos sin pistas.` : ''}` : `${n} ${n === 1 ? 'giro' : 'giros'}`;
+  }
+  const logrado = (s) => ({ f2l: S.f2lHecho, oll1: (x) => S.f2lHecho(x) && S.cruzArriba(x), oll2: (x) => S.f2lHecho(x) && S.caraArriba(x), pll1: (x) => S.f2lHecho(x) && S.esquinasHechas(x), pll2: C.estaResuelto })[reto.fase.id](s);
+  const estable = (s) => S.cruzHecha(s) && S.parejasHechas(s).filter(Boolean).length >= (reto.caso.num ? 3 : 4);
+  function girar(mov) {
+    if (reto.hecho) return;
+    escena.acabar(); reto.movs.push(mov);
+    const s = estadoReto();
+    if (estable(s)) reto.base = reto.movs.length;
+    if (logrado(s)) {
+      reto.hecho = true; racha = reto.pistas ? 0 : racha + 1;
+      voz('Conseguido', reto.caso.num ? 'Pareja dentro y cruz entera.' : 'Paso superado.', reto.pistas ? 'Repítelo ahora sin pistas para fijarlo.' : `Era ${reto.caso.num ? `el caso ${reto.caso.num}` : reto.caso.nombre}. Si te sale solo, márcalo como dominado en Casos.`);
+    } else {
+      const roto = !estable(s);
+      voz('Tu turno', roto ? 'Hueco abierto: la base está rota un momento.' : META[reto.fase.id], LECTURA[mov] || '');
+    }
+    verReto(); escena.animar(mov, pintarReto, { ms: 260 });
+  }
+  function quitar() {
+    if (!reto.movs.length) return;
+    escena.acabar();
+    const m = reto.movs.pop(); reto.hecho = false;
+    let s = reto.inicio; reto.base = 0;
+    reto.movs.forEach((x, i) => { s = C.mover(s, x); if (estable(s)) reto.base = i + 1; });
+    voz('Tu turno', META[reto.fase.id], ''); verReto(); escena.animar(C.invertir([m])[0], pintarReto, { ms: 220 });
+  }
+  function pista() {
+    if (reto.hecho) return;
+    reto.pistas++;
+    const sol = G.completa(C.aplicar(reto.inicio, reto.movs.slice(0, reto.base))).fases[0].pasos, desde = reto.movs.slice(reto.base);
+    if (desde.every((m, i) => sol[i] && sol[i].mov === m) && sol[desde.length]) {
+      const p = sol[desde.length]; voz(`Pista: haz ${signo(p.mov)}`, p.frase, LECTURA[p.mov]);
+    } else voz(`Pista: deshaz ${signo(desde[desde.length - 1])}`, 'Cierra lo que has abierto y busca otro camino.', 'Con la cruz entera otra vez, la pista te dirá por dónde seguir.');
+  }
+  html($('teclas'), ["U'", 'U', 'U2', "R'", 'R', 'R2', "F'", 'F', 'F2', "L'", 'L', 'L2', "D'", 'D', 'D2', "B'", 'B', 'B2', "M'", 'M', 'M2', "r'", 'r', 'y'].map((m, i) => `<button type="button" data-m="${m}" class="${i > 8 ? 'poco' : ''}" title="${LECTURA[m]}">${signo(m)}</button>`));
+  $('teclas').onclick = (e) => { const m = e.target.dataset.m; if (m) girar(m); };
+  $('familia').onchange = $('otroReto').onclick = () => elegirReto();
+  $('pista').onclick = pista; $('deshacer').onclick = quitar;
+  $('repetir').onclick = () => { escena.acabar(); Object.assign(reto, { movs: [], base: 0, hecho: false }); empezarReto(); };
+  $('verSolucion').onclick = () => { reto.pistas++; racha = 0; const f = G.completa(reto.inicio).fases[0]; elegido = reto.caso.id; cambiar('casos', true); verCaso(); cargar([f]); alCubo(); tocar(); };
+
+  /* ---------- pestañas, teclado y arranque ---------- */
+  const TABS = ['aprende', 'casos', 'resuelve', 'practica'];
+  let tab = null;
+  function cambiar(t, sinCargar) {
+    if (!TABS.includes(t)) t = 'aprende';
+    parar(); escena.acabar(); enRed(false); tab = t;
+    for (const x of TABS) { $('p-' + x).hidden = x !== t; $('t-' + x).setAttribute('aria-selected', x === t); $('t-' + x).tabIndex = x === t ? 0 : -1; }
+    document.querySelector('.app').classList.toggle('practicando', t === 'practica');
+    try { if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t); } catch { /* marco sin historial */ }
+    if (sinCargar) return;
+    if (t === 'aprende') abrirLeccion(leccion);
+    if (t === 'casos') { verCaso(); cargar([buscarCaso(elegido).fase]); }
+    if (t === 'resuelve') { if (pintando && !resolucion) verRed(); else if (resolucion) cargar(resolucion); else resolverMezcla(); }
+    if (t === 'practica') { if (reto.caso) empezarReto(); else elegirReto(); }
+  }
+  document.querySelector('nav').onclick = (e) => { const t = e.target.dataset.tab; if (t) cambiar(t); };
+  document.querySelector('nav').onkeydown = (e) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); e.stopPropagation(); cambiar(TABS[(TABS.indexOf(tab) + d + 4) % 4]); $('t-' + tab).focus();
+  };
+  addEventListener('hashchange', () => { const t = location.hash.slice(1); if (t !== tab && TABS.includes(t)) cambiar(t); });
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return;
+    if (tab === 'practica') {
+      if (e.key === 'Backspace') { e.preventDefault(); quitar(); return; }
+      const c = e.key.toUpperCase();
+      if (/^[URFLDBMY]$/.test(c) && !e.repeat) girar((c === 'Y' ? 'y' : c) + (e.shiftKey ? "'" : ''));
+      return;
+    }
+    if (red) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); parar(); ir(guia.pos + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); parar(); ir(guia.pos - 1); }
+    if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); tocar(); }
+  });
+
+  function arrancar(d) {
+    $('mezcla').value = d?.mezcla || "D2 F U' R2 B L' U F2 R D' L2 B' U2 R' F";
+    if (d?.pintado) pintado = d.pintado;
+    if (d?.leccion) leccion = d.leccion;
+    if (d?.elegido) elegido = d.elegido;
+    cambiar(d?.tab || location.hash.slice(1));
+    if (d?.pos && tab !== 'practica') ir(d.pos);
+  }
+  const caliente = window.claude?.hot;
+  caliente?.snapshot?.(() => ({ tab, leccion, elegido, pintado, mezcla: $('mezcla').value, pos: guia.pos }));
+  if (caliente?.ready) caliente.ready(arrancar); else arrancar(caliente?.data);
+}
